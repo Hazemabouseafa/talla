@@ -1,0 +1,31 @@
+{% if b %}
+<div class="payment-layout space"><div class=panel>
+<h3>١. اختار مدة الاشتراك</h3><p>انتهاء الاشتراك الحالي • {{ profile.expiry|date:'Y-m-d'|default:'مفيش اشتراك حالي' }}</p>
+<form id=transfer method=post enctype="multipart/form-data">{% csrf_token %}
+<div class=prices>
+<label><input type=radio name=months value=4 required {% if transfer.months.value|stringformat:"s" != '12' %}checked{% endif %}><span>٤ شهور<strong>{{ site.four }} جنيه</strong></span></label>
+<label><input type=radio name=months value=12 required {% if transfer.months.value|stringformat:"s" == '12' %}checked{% endif %}><span>سنة كاملة<strong>{{ site.annual }} جنيه</strong></span></label>
+</div>{{ transfer.months.errors }}
+<h3>٢. ادفع عن طريق InstaPay</h3>
+<p>حوّل <b id=due data-four="{{ site.four }}" data-year="{{ site.annual }}">{{ site.four }}</b> جنيه، وبعدها ارجع للصفحة دي وارفع الإيصال.</p>
+
+<a class="solid action" href="{{ ipa }}" rel="noopener noreferrer" target="_blank">افتح InstaPay للدفع ↗</a>
+<hr><h3>٣. ارفع إيصال التحويل</h3>
+<p>اخفي أي بيانات شخصية مش مطلوبة وسيب المبلغ والتاريخ والرقم المرجعي واضحين.</p>
+{{ transfer.non_field_errors }}{{ transfer.reference.as_field_group }}{{ transfer.receipt.as_field_group }}
+<img hidden alt="معاينة الإيصال" class=preview id=preview>
+<button class="solid wide">إرسال للمراجعة</button><small>تفعيل الاشتراك بيتم يدويًا بعد التأكد من وصول المبلغ.</small></form></div>
+<div class=panel><h3>سجل طلبات الدفع</h3>
+{% for row in rows %}<div class=item><div class=grow><strong>{{ row.egp }} جنيه · {{ row.months }} شهور</strong><small>{{ row.created|date:"Y-m-d" }} · {{ row.reference }}</small>{% if row.receipt %}<a href="/proof/{{ row.pk }}/">تنزيل الإيصال</a>{% endif %}{% if row.reason %}<p>{{ row.reason }}</p>{% endif %}</div>{% include 'status.html' %}</div>{% empty %}<p>لسه مفيش طلبات دفع.</p>{% endfor %}</div></div>
+{% else %}
+<div class="bar space"><h3>طلبات الدفع <span class="tag wait">{{ pending_count }} قيد المراجعة</span></h3><a href="#prices">تعديل الأسعار ↓</a></div>
+<form class="tools flex"><input name=q placeholder="الاسم أو الإيميل أو رقم التحويل" value="{{ q }}"><select name=filter aria-label="حالة الدفع"><option value="">كل الحالات</option><option value=pending {% if request.GET.filter == 'pending' %}selected{% endif %}>قيد المراجعة</option><option value=approved {% if request.GET.filter == 'approved' %}selected{% endif %}>مقبول</option><option value=rejected {% if request.GET.filter == 'rejected' %}selected{% endif %}>مرفوض</option></select><button class=solid>بحث</button><a href="/panel/plans/">عرض الكل</a></form>
+{% for row in rows %}<article class="panel space receipt" id="request-{{ row.pk }}">
+<div class=bar><div class=grow><small>طلب دفع #{{ row.pk }} · {{ row.created|date:"Y-m-d H:i" }}</small><h3>{{ row.profile.name }} · {{ row.egp }} جنيه</h3></div>{% include 'status.html' %}</div>
+<p>صاحب الحساب • {{ row.profile.user.get_full_name|default:row.profile.name }} <bdi>{{ row.profile.user.email|default:row.profile.reserved_email|default:"" }}</bdi></p>
+<div class=flex><span>مدة الاشتراك • {{ row.months }} شهور</span><span>رقم التحويل • <bdi>{{ row.reference }}</bdi></span></div>
+{% if row.receipt %}<details><summary>عرض إيصال الدفع</summary><img class=preview loading=lazy alt="إيصال طلب {{ row.pk }}" src="/proof/{{ row.pk }}/?inline=1"><a href="/proof/{{ row.pk }}/">تنزيل الإيصال</a></details>{% else %}<small>طلب مسجّل يدويًا من غير مرفق</small>{% endif %}
+{% if row.status == 'pending' %}<form method=post action="/review/{{ row.pk }}/">{% csrf_token %}<label class=confirm><input type=checkbox name=confirmed value=yes> تأكدت من وصول المبلغ ومطابقة الرقم المرجعي</label><input name=reason placeholder="سبب الرفض إن وجد" maxlength=240 aria-label="سبب الرفض"><div class=flex><button class=solid name=decision value=approve>تفعيل الاشتراك</button><button class=outline name=decision value=reject>رفض</button></div></form>
+{% else %}<small>آخر مراجعة • {{ row.reviewed|date:"Y-m-d H:i"|default:"طلب سابق" }}</small>{% if row.reason %}<p>{{ row.reason }}</p>{% endif %}{% endif %}</article>{% empty %}<div class=panel>مفيش طلبات مطابقة.</div>{% endfor %}
+<div id=prices></div>
+{% endif %}

@@ -1,0 +1,222 @@
+from uuid import uuid4
+
+from django.contrib.auth.models import User
+from django.core.validators import (
+    FileExtensionValidator,
+    MinValueValidator,
+    RegexValidator,
+)
+from django.db import models
+from django.utils import timezone
+
+CATEGORIES = [
+    (0, "أكل ومشروبات"),
+    (1, "عناية بالبشرة"),
+    (2, "موضة"),
+    (3, "لايف ستايل"),
+    (4, "تكنولوجيا"),
+    (5, "أخرى"),
+]
+STATES = [
+    (0, "جديد"),
+    (1, "قيد المراجعة"),
+    (2, "قائمة مختصرة"),
+    (3, "مقبول"),
+    (4, "مرفوض"),
+    (5, "ملغي"),
+    (6, "تعديل مقترح"),
+]
+
+
+def positive(**opts):
+    return models.PositiveIntegerField(validators=[MinValueValidator(1)], **opts)
+
+
+def upload(instance, name):
+    return "portfolio/" + uuid4().hex + "." + name.rsplit(".", 1)[-1].lower()
+
+
+class Profile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    role = models.CharField(
+        max_length=8, choices=[("creator", "صانعة محتوى"), ("brand", "براند")]
+    )
+    name = models.CharField(max_length=100)
+    expiry = models.DateField(null=True, blank=True)
+    state = models.CharField(
+        max_length=12,
+        choices=[
+            ("active", "نشط"),
+            ("pending", "للمراجعة"),
+            ("hidden", "مخفي"),
+            ("blocked", "موقوف"),
+        ],
+        default="active",
+    )
+    category = models.IntegerField(choices=CATEGORIES, default=1)
+    city = models.CharField(max_length=70, blank=True)
+    bio = models.TextField(max_length=800, blank=True)
+    phone = models.CharField(
+        max_length=15,
+        blank=True,
+        validators=[
+            RegexValidator(r"^[1-9][0-9]{8,14}$", "اكتب الرقم بكود الدولة من غير +")
+        ],
+    )
+    price = positive(null=True, blank=True)
+    photo = models.ImageField(upload_to=upload, blank=True)
+    experience = models.CharField(
+        max_length=30,
+        choices=[("new", "موهبة جديدة"), ("mid", "خبرة متوسطة"), ("pro", "محترفة")],
+        default="new",
+    )
+    favorites = models.ManyToManyField("self", symmetrical=False, blank=True)
+    reserved_email = models.EmailField(unique=True, null=True, blank=True)
+
+    @property
+    def subscribed(self):
+        return self.expiry and self.expiry > timezone.localdate()
+
+
+def receipt_name(instance, filename):
+    return "proofs/" + uuid4().hex
+
+
+class Payment(models.Model):
+    reason = models.CharField(max_length=240, blank=True)
+    profile = models.ForeignKey(Profile, on_delete=models.PROTECT)
+    months = models.PositiveIntegerField()
+    egp = models.PositiveIntegerField()
+    reference = models.CharField(max_length=65)
+    receipt = models.FileField(upload_to=receipt_name)
+    created = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(
+        max_length=10,
+        default="pending",
+        choices=[
+            ("pending", "قيد المراجعة"),
+            ("approved", "مقبول"),
+            ("rejected", "مرفوض"),
+        ],
+    )
+    reviewer = models.ForeignKey(User, null=True, on_delete=models.PROTECT)
+    reviewed = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["reference"],
+                condition=models.Q(status="approved"),
+                name="one_approved_reference",
+            )
+        ]
+
+
+class Site(models.Model):
+    headline = models.CharField(max_length=42, default="موهبتك تستاهل")
+    accent = models.CharField(max_length=32, default="تطلع للنور")
+    intro = models.CharField(
+        max_length=220,
+        default="اعرضي شغلك مجانًا وتعاوني مع براندات بتدور على فيديوهات بطريقتك وبميزانية تناسبكم.",
+    )
+    registration = models.BooleanField(default=True)
+    moderation = models.BooleanField(default=False)
+    four = positive(default=400)
+    annual = positive(default=999)
+
+
+class Campaign(models.Model):
+    brand = models.ForeignKey(Profile, on_delete=models.PROTECT)
+    title = models.CharField(max_length=90)
+    description = models.TextField(max_length=2500)
+    category = models.IntegerField(choices=CATEGORIES)
+    price = positive()
+    quantity = positive(default=1)
+    delivery = models.DateField()
+    deadline = models.DateField(blank=True, null=True)
+    city = models.CharField(max_length=70, blank=True)
+    kind = models.CharField(max_length=80, default="فيديو رأسي")
+    photo = models.ImageField(upload_to=upload, blank=True)
+    direct = models.BooleanField(default=False)
+    state = models.CharField(
+        max_length=12,
+        choices=[
+            ("published", "منشورة"),
+            ("pending", "للمراجعة"),
+            ("paused", "موقوفة"),
+            ("draft", "مسودة"),
+            ("closed", "مكتملة"),
+        ],
+        default="published",
+    )
+
+    class Meta:
+        ordering = ["-pk"]
+
+    @property
+    def available(self):
+        return (
+            self.state == "published"
+            and self.brand.state == "active"
+            and (not self.deadline or self.deadline >= timezone.localdate())
+            and self.delivery >= timezone.localdate()
+            and self.deal_set.filter(status=3).count() < self.quantity
+        )
+
+
+class Deal(models.Model):
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT)
+    creator = models.ForeignKey(Profile, on_delete=models.PROTECT)
+    status = models.IntegerField(choices=STATES, default=0)
+    counter = positive(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["campaign", "creator"], name="one_application"
+            )
+        ]
+
+    @property
+    def label(self):
+        return (
+            "في الانتظار"
+            if self.campaign.direct and not self.status
+            else self.get_status_display()
+        )
+
+    @property
+    def color(self):
+        return ["wait", "", "", "ok", "no", "no", "wait"][self.status]
+
+
+class Clip(models.Model):
+    creator = models.ForeignKey(Profile, on_delete=models.CASCADE)
+    video = models.FileField(
+        upload_to=upload, validators=[FileExtensionValidator(["mp4", "webm"])]
+    )
+    visible = models.BooleanField(default=True)
+
+
+class Event(models.Model):
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    title = models.CharField(max_length=255)
+    message = models.TextField(blank=True)
+    kind = models.CharField(max_length=12, default="log")
+    target = models.ForeignKey(Profile, null=True, on_delete=models.CASCADE)
+    audience = models.CharField(max_length=12, default="")
+    closed = models.BooleanField(default=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+
+
+class GoogleConfig(models.Model):
+    client_id = models.CharField(max_length=255)
+    sealed = models.BinaryField()
+    owner = models.EmailField()
+    updated = models.DateTimeField(auto_now=True)

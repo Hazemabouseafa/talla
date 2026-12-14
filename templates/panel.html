@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block body %}
+{% if signup %}<form method=post class=sheet>{% csrf_token %}<h2>أهلاً بيك في طلّة</h2>{{ signup.as_p }}<button class=solid>إنشاء الحساب</button></form>{% else %}<div class=sheet>{{ locked }}</div>{% endif %}
+{% endblock %}
+

@@ -1,0 +1,8 @@
+<form method=post class="panel form connect" autocomplete=off>{% csrf_token %}
+<div class=bar><h3>ربط حساب Google</h3><span class="tag {% if configured %}ok{% else %}wait{% endif %}">{% if configured %}البيانات محفوظة{% else %}الإعداد الأول{% endif %}</span></div>
+<p>أنشئ OAuth Client من نوع Web application. أضف عنوان الرجوع ده في Authorized redirect URIs.</p>
+<div class=copyline><code dir=ltr>{{ callback }}</code><button type=button class=text onclick="navigator.clipboard.writeText(this.previousElementSibling.textContent).then(()=>this.textContent='تم النسخ')">نسخ</button></div>
+<a href="https://console.cloud.google.com/auth/clients" rel="noopener noreferrer" target=_blank>فتح Google Cloud ↗</a>
+{{ google_form.as_p }}
+<small>بعد الحفظ مش هنعرض قيمة Client Secret. لو بتغيّر البيانات اكتب المفتاحين مع بعض.</small>
+<button class="solid wide">حفظ إعدادات Google</button></form>

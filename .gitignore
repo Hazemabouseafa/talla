@@ -1,0 +1,9 @@
+*.sqlite3
+.env*
+__pycache__/
+*.pyc
+staticfiles/
+private/
+.git/
+.venv/
+.ruff_cache/

@@ -1,0 +1,1 @@
+{% if o.photo %}<img alt="" class="{{ size|default:'photo' }}" style="object-fit:cover" src="/files/profile/{{ o.pk }}/">{% else %}<span class="mon {{ size }}">{{ o.name|first }}</span>{% endif %}

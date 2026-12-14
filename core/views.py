@@ -1,0 +1,894 @@
+from calendar import monthrange
+
+from django import forms
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import IntegrityError, models, transaction
+from django.db.models import Q, Sum
+from django.forms import DateInput, modelform_factory
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_POST
+
+from .google import enabled, google_context, owner
+from .models import (
+    CATEGORIES,
+    STATES,
+    Campaign,
+    Clip,
+    Deal,
+    Event,
+    Payment,
+    Profile,
+    Site,
+    User,
+)
+
+
+class Transfer(forms.Form):
+    months = forms.TypedChoiceField(coerce=int, choices=[], label="الباقة")
+    reference = forms.CharField(max_length=65, label="الرقم المرجعي للتحويل")
+    receipt = forms.ImageField(label="صورة الإيصال • PNG أو JPEG حتى ٥ ميجا")
+
+    def clean_receipt(self):
+        f = self.cleaned_data["receipt"]
+        if f.size > 5 * 1024 * 1024 or f.image.format not in ("JPEG", "PNG"):
+            raise forms.ValidationError("اختار صورة PNG أو JPEG بحجم لا يتجاوز ٥ ميجا.")
+        return f
+
+
+def admin(u):
+    return bool(owner() and verified_email(u) == owner())
+
+
+def verified_email(u):
+    a = u.socialaccount_set.filter(provider="google").first()
+    if a and (
+        a.extra_data.get("email_verified") is True
+        or a.extra_data.get("verified_email") is True
+    ):
+        return a.extra_data.get("email", "").lower()
+    return ""
+
+
+@transaction.atomic
+def billing(r, p, context):
+    cfg = context["site"]
+    PLANS = {4: cfg.four, 12: cfg.annual}
+    form = Transfer(r.POST or None, r.FILES or None)
+    form.fields["months"].choices = [
+        (k, f"{k} شهور • {v} جنيه") for k, v in PLANS.items()
+    ]
+    if p.role == "brand" and r.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        Profile.objects.select_for_update().get(pk=p.pk)
+        ref = "".join(d["reference"].split()).upper()
+        if (
+            Payment.objects.filter(profile=p, reference=ref)
+            .exclude(status="rejected")
+            .exists()
+        ):
+            form.add_error("reference", "سجلت نفس الرقم قبل كده.")
+        else:
+            event(r, "طلب دفع • " + p.name)
+            messages.success(r, "وصل الإيصال للإدارة. هتلاقي حالة طلبك في سجل الدفع.")
+            Payment.objects.create(
+                profile=p,
+                months=d["months"],
+                egp=PLANS[d["months"]],
+                reference=ref,
+                receipt=d["receipt"],
+            )
+            return redirect("/panel/plans/")
+    return render(
+        r,
+        "dashboard.html",
+        dict(
+            context,
+            transfer=form,
+            ipa=settings.IPA,
+            rows=p.payment_set.order_by("-created"),
+        ),
+    )
+
+
+@login_required
+@never_cache
+def payment_updates(r):
+    check(admin(r.user))
+    info = Payment.objects.filter(status="pending").aggregate(
+        count=models.Count("pk"), last=models.Max("pk")
+    )
+    return JsonResponse(info)
+
+
+@login_required
+def proof(r, pk):
+    q = Payment.objects.all()
+    if not admin(r.user):
+        q = q.filter(profile__user=r.user).exclude(profile__state="blocked")
+    pay = get_object_or_404(q, pk=pk)
+    if not pay.receipt:
+        raise Http404
+    stream = pay.receipt.open()
+    ext = "png" if stream.read(4) == b"\x89PNG" else "jpg"
+    stream.seek(0)
+    response = FileResponse(
+        stream,
+        as_attachment=r.GET.get("inline") != "1",
+        filename=f"receipt-{pk}.{ext}",
+        content_type=("image/png" if ext == "png" else "image/jpeg")
+        if r.GET.get("inline") == "1"
+        else "application/octet-stream",
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+@require_POST
+def review(r, pk):
+    if not admin(r.user):
+        return HttpResponseForbidden()
+    accept = r.POST.get("decision") == "approve"
+    if accept and r.POST.get("confirmed") != "yes":
+        messages.error(r, "أكد استلام المبلغ في الحساب الأول.")
+        return redirect("/panel/plans/")
+    if not accept and r.POST.get("decision") != "reject":
+        return HttpResponseForbidden()
+    try:
+        with transaction.atomic():
+            payment = get_object_or_404(Payment.objects.select_for_update(), pk=pk)
+            if payment.status != "pending":
+                return redirect("/panel/plans/")
+            if accept:
+                p = Profile.objects.select_for_update().get(pk=payment.profile_id)
+                today = timezone.localdate()
+                start = max(today, p.expiry or today)
+                year, m = divmod(start.month - 1 + payment.months, 12)
+                y = start.year + year
+                p.expiry = start.replace(
+                    year=y, month=m + 1, day=min(start.day, monthrange(y, m + 1)[1])
+                )
+                p.save()
+            payment.status = "approved" if accept else "rejected"
+            payment.reason = "" if accept else r.POST.get("reason", "").strip()[:240]
+            payment.reviewer = r.user
+            payment.reviewed = timezone.now()
+            payment.save()
+            event(
+                r,
+                "التحويل " + payment.get_status_display(),
+                p if accept else payment.profile,
+                message=payment.reason,
+            )
+        messages.success(
+            r, "تم تفعيل الاشتراك." if accept else "تم رفض الطلب وإبلاغ صاحب الحساب."
+        )
+    except IntegrityError:
+        messages.error(r, "تعذر التفعيل. راجع إذا كان الرقم المرجعي استخدم قبل كده.")
+    return redirect("/panel/plans/")
+
+
+def site():
+    return Site.objects.get_or_create(pk=1)[0]
+
+
+def event(r, title, target=None, message="", kind=None, audience=""):
+    return Event.objects.create(
+        actor=r.user,
+        title=title[:255],
+        target=target,
+        message=message,
+        kind=kind or ("notice" if target else "log"),
+        audience=audience,
+    )
+
+
+def ctx(r):
+    return dict(site=site(), google_ready=enabled())
+
+
+def home(r):
+    return render(r, "home.html", ctx(r))
+
+
+def check(ok):
+    if not ok:
+        raise PermissionDenied
+
+
+def back(r, url, title, peer=None):
+    event(r, title, peer)
+    messages.success(r, title)
+    return redirect("/panel/" + url)
+
+
+def actions(p, x):
+    direct = x.campaign.direct
+    if x.status in (3, 4, 5):
+        return []
+    if p == x.creator:
+        return [3, 4, 6] if direct and x.status == 0 else ([5] if not direct else [])
+    if p == x.campaign.brand:
+        if direct:
+            return [3, 4] if x.status == 6 else [5]
+        return [n for n in [1, 2, 3, 4] if n > x.status]
+    return []
+
+
+@transaction.atomic
+def decide(r, p, pk, manager):
+    x = get_object_or_404(Deal.objects.select_for_update(), pk=pk)
+    d = Campaign.objects.select_for_update().get(pk=x.campaign_id)
+    n = int(r.POST.get("status", "-1")) if r.POST.get("status", "").isdigit() else -1
+    check(n in (actions(p, x) if not manager else [4, 5]) and x.status not in (4, 5))
+    if n in (3, 6) and (
+        d.state != "published"
+        or d.brand.state != "active"
+        or x.creator.state != "active"
+        or not d.brand.phone
+        or not x.creator.phone
+        or d.delivery < timezone.localdate()
+        or d.deal_set.filter(status=3).count() >= d.quantity
+    ):
+        messages.error(r, "التعاون غير متاح حاليًا أو اكتمل العدد.")
+        return redirect(r.path)
+    if n == 6:
+        val = r.POST.get("counter", "")
+        check(val.isdecimal() and 0 < int(val) <= 100000000)
+        x.counter = int(val)
+        x.note = r.POST.get("note", "")[:300]
+    x.status = n
+    x.save()
+    msg = d.title + " • " + x.label
+    if manager:
+        event(r, msg, x.creator)
+    return back(
+        r, f"deal/{pk}/", msg, d.brand if p == x.creator or manager else x.creator
+    )
+
+
+LABELS = dict(
+    name="الاسم",
+    role="نوع الحساب",
+    category="التخصص",
+    city="المحافظة",
+    bio="نبذة",
+    phone="واتساب بكود الدولة من غير +",
+    photo="الصورة",
+    experience="مستوى الخبرة",
+    state="الحالة",
+    expiry="انتهاء الاشتراك",
+    price="أجر الفيديو بالجنيه",
+    description="تفاصيل المنتج والمحتوى والشروط",
+    title="العنوان",
+    quantity="عدد صانعات المحتوى",
+    delivery="تاريخ التسليم",
+    deadline="آخر يوم للتقديم",
+    kind="نوع المحتوى",
+    video="فيديو MP4 أو WebM بحد أقصى ٥٠ ميجا",
+    four="سعر ٤ شهور",
+    annual="سعر سنة",
+    headline="العنوان الرئيسي",
+    accent="الجزء الملوّن",
+    intro="وصف المنصة",
+    registration="السماح بالتسجيل",
+    moderation="مراجعة الحملات قبل النشر",
+)
+
+
+def editor(r, model, fields, obj=None):
+    form = modelform_factory(
+        model,
+        fields=fields.split(),
+        labels=LABELS,
+        widgets={
+            k: DateInput(format="%Y-%m-%d", attrs={"type": "date"})
+            for k in ["delivery", "deadline", "expiry"]
+        },
+    )
+    f = form(r.POST or None, r.FILES or None, instance=obj)
+    if "phone" in f.fields and (obj is None or not admin(r.user)):
+        f.fields["phone"].required = True
+        f.fields["phone"].widget = forms.TextInput(
+            attrs={"dir": "ltr", "inputmode": "tel", "placeholder": "20…"}
+        )
+        f.fields["phone"].help_text = "الرقم بيظهر للطرف التاني بعد قبول التعاون فقط."
+    if "photo" in f.fields:
+        f.fields["photo"].widget = forms.FileInput(
+            attrs={"accept": "image/png,image/jpeg,image/webp"}
+        )
+    if f.is_valid():
+        for k in ["photo", "video"]:
+            if k in r.FILES and r.FILES[k].size > (50 if k == "video" else 5) * 1024**2:
+                f.add_error(k, "حجم الملف أكبر من المسموح.")
+        if (
+            "photo" in r.FILES
+            and f.cleaned_data.get("photo")
+            and f.cleaned_data["photo"].image.format not in ("PNG", "JPEG", "WEBP")
+        ):
+            f.add_error("photo", "اختار صورة PNG أو JPEG أو WebP.")
+        if "video" in r.FILES and model == Clip:
+            v = r.FILES["video"]
+            header = v.read(16)
+            v.seek(0)
+            if not (
+                header[4:8] == b"ftyp"
+                if v.name.lower().endswith(".mp4")
+                else header.startswith(bytes.fromhex("1a45dfa3"))
+            ):
+                f.add_error("video", "ملف الفيديو غير صالح.")
+        if model == Campaign:
+            d = f.instance
+            if d.deadline and d.deadline > d.delivery:
+                f.add_error("deadline", "آخر يوم للتقديم لازم يكون قبل التسليم.")
+            if d.delivery < timezone.localdate() and d.state not in (
+                "closed",
+                "paused",
+            ):
+                f.add_error("delivery", "التاريخ فات.")
+    return f
+
+
+@xframe_options_sameorigin
+@login_required
+def media(r, kind, pk):
+    m = admin(r.user)
+    p = Profile.objects.filter(user=r.user).first()
+    check(m or (p and p.state != "blocked"))
+    if kind == "clip":
+        clip = get_object_or_404(Clip, pk=pk)
+        check(
+            m
+            or clip.creator == p
+            or (clip.visible and clip.creator.state == "active" and p.role == "brand")
+        )
+        f = clip.video
+    elif kind == "profile":
+        o = get_object_or_404(Profile, pk=pk)
+        check(m or o == p or o.state == "active")
+        f = o.photo
+    elif kind == "campaign":
+        d = get_object_or_404(Campaign, pk=pk)
+        check(
+            m
+            or d.brand == p
+            or (not d.direct and d.state == "published")
+            or d.deal_set.filter(creator=p).exists()
+        )
+        f = d.photo
+    else:
+        raise Http404
+    if not f:
+        raise Http404
+    if kind == "clip":
+        from .stream import clip_response
+
+        return clip_response(r, f)
+    return FileResponse(
+        f.open(),
+        content_type={
+            "mp4": "video/mp4",
+            "webm": "video/webm",
+            "png": "image/png",
+            "webp": "image/webp",
+            "jpg": "image/jpeg",
+            "jpeg": "image/jpeg",
+        }.get(f.name.split(".")[-1], "application/octet-stream"),
+    )
+
+
+COMMON = [
+    ("", "لوحة التحكم", 0),
+    ("people", "اكتشف المواهب", 1),
+    ("campaigns", "حملاتي", 2),
+    ("direct", "الدعوات المرسلة", 3),
+    ("applications", "طلبات التقديم", 4),
+    ("won", "التعاونات", 5),
+    ("profile", "الملف الشخصي", 6),
+    ("plans", "الاشتراك", 7),
+]
+CREATOR = [
+    COMMON[0],
+    ("campaigns", "الحملات المفتوحة", 2),
+    ("direct", "الدعوات الواردة", 3),
+    ("applications", "تقديماتي", 4),
+    *COMMON[5:7],
+]
+ADMIN = [
+    ("", "نظرة عامة", 0),
+    ("people", "صانعات المحتوى", 6),
+    ("brands", "البراندات", 13),
+    ("campaigns", "الحملات", 2),
+    ("direct", "الدعوات المباشرة", 3),
+    ("applications", "طلبات التقديم", 4),
+    ("plans", "الباقات والمدفوعات", 7),
+    ("reports", "البلاغات", 8),
+    ("alerts", "الإشعارات", 3),
+    ("settings", "إعدادات الموقع", 12),
+    ("google", "تسجيل Google", 6),
+    ("history", "سجل النشاط", 4),
+]
+EXTRA = dict(
+    deal="تفاصيل الطلب",
+    campaign="تفاصيل الحملة",
+    person="ملف الحساب",
+    new="حملة جديدة",
+    invite="دعوة مباشرة",
+    alerts="الإشعارات",
+    reports="إبلاغ الإدارة",
+    favorites="المفضلات",
+    edit="تعديل الحملة",
+    addbrand="إضافة براند",
+)
+
+
+@login_required
+@never_cache
+@sensitive_post_parameters("secret", "code")
+def dashboard(r, page="", pk=None):
+    manager = admin(r.user)
+    p = Profile.objects.filter(user=r.user).first()
+    context = ctx(r)
+    cfg = context["site"]
+    post = r.method == "POST"
+    if not manager and not p:
+        if (
+            not cfg.registration
+            and not Profile.objects.filter(
+                user__username__startswith="reserved_",
+                reserved_email__iexact=verified_email(r.user),
+            ).exists()
+        ):
+            return render(r, "panel.html", dict(ctx(r), locked="التسجيل مغلق مؤقتًا"))
+        form = editor(r, Profile, "name role phone")
+        if not post:
+            form.initial["name"] = r.user.get_full_name()
+            desired = r.session.get("requested_role")
+            if desired in ("brand", "creator"):
+                form.initial["role"] = desired
+        if form.is_valid():
+            new = form.save(commit=False)
+            new.user = r.user
+            new.state = "pending" if new.role == "creator" else "active"
+            # A reserved brand entry is linked only to the matching verified Google address.
+            mail = verified_email(r.user)
+            reserved = (
+                Profile.objects.filter(
+                    user__username__startswith="reserved_", reserved_email__iexact=mail
+                ).first()
+                if mail
+                else None
+            )
+            if reserved:
+                reserved.phone = new.phone
+                reserved.user = r.user
+                reserved.reserved_email = None
+                reserved.save()
+            else:
+                new.save()
+            r.session.pop("requested_role", None)
+            return back(r, "", "تم إنشاء الحساب")
+        return render(r, "panel.html", dict(ctx(r), signup=form))
+    if not manager and p.state == "blocked":
+        return render(r, "panel.html", dict(ctx(r), locked="الحساب موقوف حاليًا"))
+    c = not manager and p.role == "creator"
+    b = not manager and not c
+    nav = (
+        ADMIN if manager else CREATOR if c else COMMON + [("favorites", "المفضلات", 5)]
+    )
+    titles = {**EXTRA, **{k: t for k, t, i in nav}}
+    if c and page == "people":
+        messages.info(r, "تصفح حسابات صانعات المحتوى متاح للبراندات.")
+        return redirect("/panel/")
+    if page not in titles:
+        raise Http404
+    people = Profile.objects.filter(role="creator")
+    brands = Profile.objects.filter(role="brand")
+    camps = Campaign.objects.filter(direct=False).select_related("brand")
+    deals = Deal.objects.select_related("campaign__brand", "creator")
+    if c:
+        deals = deals.filter(creator=p)
+        camps = camps.filter(state="published", brand__state="active")
+    elif b:
+        people = people.filter(state="active")
+        camps = camps.filter(brand=p)
+        deals = deals.filter(campaign__brand=p)
+    direct = deals.filter(campaign__direct=True)
+    apps = deals.filter(campaign__direct=False)
+    won = deals.filter(status=3)
+    income = (
+        (Payment.objects.filter(status="approved").aggregate(n=Sum("egp"))["n"] or 0)
+        if manager and not page
+        else 0
+    )
+    reports = Event.objects.filter(kind="report")
+    payments = Payment.objects.select_related("profile__user").order_by(
+        models.Case(models.When(status="pending", then=0), default=1), "-created"
+    )
+    q = r.GET.get("q", "").strip()
+    if manager:
+        unread = reports.filter(closed=False).exists()
+    else:
+        latest = (
+            Event.objects.filter(
+                Q(target=p) | Q(audience__in=["all", p.role]),
+                closed=False,
+                kind="notice",
+            ).aggregate(n=models.Max("pk"))["n"]
+            or 0
+        )
+        if page == "alerts":
+            r.session["read_notice"] = latest
+        unread = latest > r.session.get("read_notice", 0)
+    context.update(
+        manager=manager,
+        unread=unread,
+        pending_count=payments.filter(status="pending").count() if manager else 0,
+        last_request=(
+            payments.filter(status="pending").aggregate(top=models.Max("pk"))["top"]
+            or 0
+        )
+        if manager
+        else 0,
+        profile=p,
+        c=c,
+        b=b,
+        nav=nav,
+        page=page,
+        title=titles[page],
+        cats=CATEGORIES,
+        q=q,
+        states=STATES,
+    )
+
+    def show(**kw):
+        return render(r, "dashboard.html", {**context, **kw})
+
+    if page == "google":
+        check(manager)
+        details = google_context(r)
+        if details["google_form"].is_valid():
+            details["google_form"].store()
+            return back(
+                r, "google/", "تم حفظ إعدادات Google. جرّب الدخول من نافذة خاصة."
+            )
+        return show(**details)
+    if not page:
+        if manager:
+            total = deals.count()
+            good = won.count()
+            lost = deals.filter(status__in=[4, 5]).count()
+            return show(
+                metrics=[
+                    ("people", 6, "صانعات المحتوى", people.count()),
+                    ("brands", 13, "البراندات", brands.count()),
+                    (
+                        "campaigns",
+                        2,
+                        "حملات نشطة",
+                        camps.filter(state="published", brand__state="active").count(),
+                    ),
+                    ("plans", 7, "المحصّل بالجنيه", f"{income:,}"),
+                ],
+                total=total,
+                good=good,
+                lost=lost,
+                other=total - good - lost,
+                angle=round(100 * good / (total or 1)),
+                angle2=round(100 * (total - lost) / (total or 1)),
+                reviews=people.filter(state="pending")[:3],
+                pending=camps.filter(state="pending")[:3],
+                tasks=reports.filter(closed=False)[:2],
+                dues=payments.filter(status="pending")[:2],
+                fresh=apps.filter(status=0)[:2],
+                camps=camps[:3],
+                people=people[:3],
+            )
+        count = (
+            sum(d.available for d in camps.exclude(deal__creator=p))
+            if c
+            else camps.filter(state="published").count()
+        )
+        return show(
+            metrics=[
+                ("campaigns", 2, "فرص متاحة" if c else "حملات منشورة", count),
+                ("direct", 3, "دعوات مباشرة", direct.count()),
+                ("applications", 4, "تقديماتي" if c else "طلبات التقديم", apps.count()),
+                ("won", 5, "تعاونات مقبولة", won.count()),
+            ],
+            recent=(direct if c else apps)[:4],
+            apps=apps[:3],
+            camps=camps[:3],
+        )
+    if page in ("people", "favorites", "brands"):
+        check(not c and (page != "brands" or manager))
+        a = brands if page == "brands" else people
+        if page == "favorites":
+            check(b)
+            a = a.filter(pk__in=p.favorites.all())
+        if q:
+            a = a.filter(Q(name__icontains=q) | Q(city__icontains=q))
+        if r.GET.get("city"):
+            a = a.filter(city__icontains=r.GET["city"])
+        for k in ("category", "experience", "state"):
+            if r.GET.get(k) and (k != "category" or r.GET[k].isdigit()):
+                a = a.filter(**{k: r.GET[k]})
+        if r.GET.get("price", "").isdigit() and len(r.GET["price"]) < 11:
+            a = a.filter(price__lte=int(r.GET["price"]))
+        return show(people=a)
+    if page in ("profile", "person"):
+        if c and page == "person" and pk != p.pk:
+            messages.info(r, "تصفح حسابات صانعات المحتوى متاح للبراندات.")
+            return redirect("/panel/")
+        o = (
+            p
+            if page == "profile" and not manager
+            else get_object_or_404(Profile, pk=pk)
+        )
+        check(manager or o == p or (b and o.role == "creator" and o.state == "active"))
+        editing = manager or page == "profile"
+        fields = "name phone photo bio " + (
+            "city category experience price" if o.role == "creator" else ""
+        )
+        if manager:
+            fields += " state" + (" expiry" if o.role == "brand" else "")
+        form = editor(r, Profile, fields, o) if editing else None
+        if post:
+            if "favorite" in r.POST:
+                check(b and o != p)
+                (
+                    p.favorites.remove
+                    if p.favorites.filter(pk=pk).exists()
+                    else p.favorites.add
+                )(o)
+                return redirect(r.path)
+            check(editing)
+            if "clip" in r.POST:
+                v = get_object_or_404(Clip, pk=r.POST["clip"], creator=o)
+                if manager:
+                    v.visible = not v.visible
+                    v.save()
+                else:
+                    v.video.delete(save=False)
+                    v.delete()
+                return back(r, r.path[7:], "تم تحديث البورتفوليو")
+            if "upload" in r.POST:
+                check(c and o == p)
+                vf = editor(r, Clip, "video")
+                if vf.is_valid():
+                    v = vf.save(commit=False)
+                    v.creator = p
+                    v.save()
+                    return back(r, "profile/", "تم رفع الفيديو")
+                messages.error(r, str(vf.errors.as_text()))
+                return redirect(r.path)
+            if form.is_valid():
+                form.save()
+                return back(
+                    r, r.path[7:], "تم تحديث الملف الشخصي", o if manager else None
+                )
+        return show(
+            person=o,
+            form=form,
+            clips=o.clip_set.all() if editing else o.clip_set.filter(visible=True),
+            favorite=b and p.favorites.filter(pk=o.pk).exists(),
+        )
+    if page == "addbrand":
+        check(manager)
+        if post:
+            try:
+                email = forms.EmailField().clean(r.POST.get("email"))
+            except forms.ValidationError:
+                messages.error(r, "راجع البريد الإلكتروني.")
+                return redirect(r.path)
+            if (
+                User.objects.filter(email__iexact=email).exists()
+                or Profile.objects.filter(reserved_email__iexact=email).exists()
+            ):
+                messages.error(r, "الإيميل مسجّل بالفعل.")
+            else:
+                import uuid
+
+                u = User.objects.create_user("reserved_" + uuid.uuid4().hex)
+                Profile.objects.create(
+                    user=u,
+                    name=r.POST["name"][:100],
+                    role="brand",
+                    reserved_email=email.lower(),
+                )
+                return back(r, "brands/", "تم حجز حساب البراند لحين دخول صاحبه بجوجل")
+        return show()
+    if page == "campaigns":
+        if q:
+            camps = camps.filter(Q(title__icontains=q) | Q(brand__name__icontains=q))
+        if r.GET.get("category", "").isdigit():
+            camps = camps.filter(category=r.GET["category"])
+        return show(camps=[d for d in camps if d.available] if c else camps)
+    if page in ("new", "invite", "edit"):
+        if b and not p.phone:
+            messages.info(r, "أضف رقم واتساب الأول عشان تقدر تبدأ تعاون.")
+            return redirect("/panel/profile/")
+        check(b or (manager and page == "edit"))
+        if b and not p.subscribed and page != "edit":
+            messages.error(r, "فعّل الاشتراك الأول.")
+            return redirect("/panel/plans/")
+        o = get_object_or_404(people, pk=pk) if page == "invite" else None
+        obj = get_object_or_404(camps, pk=pk) if page == "edit" else None
+        fields = "title category description price kind city photo delivery"
+        if not o:
+            fields += " quantity deadline"
+        if manager:
+            fields += " state"
+        form = editor(r, Campaign, fields, obj)
+        if o and not post:
+            form.initial.update(category=o.category, price=o.price, city=o.city)
+        if (
+            form.is_valid()
+            and obj
+            and obj.quantity < obj.deal_set.filter(status=3).count()
+        ):
+            form.add_error("quantity", "العدد أقل من التعاقدات المقبولة.")
+        if form.is_valid():
+            with transaction.atomic():
+                d = form.save(commit=False)
+                if not manager:
+                    d.brand = p
+                    if o:
+                        d.direct = True
+                    elif obj and obj.state == "paused":
+                        d.state = "paused"
+                    elif r.POST.get("mode") == "draft":
+                        d.state = "draft"
+                    elif r.POST.get("mode") == "closed":
+                        d.state = "closed"
+                    else:
+                        check(p.subscribed)
+                        d.state = "pending" if cfg.moderation else "published"
+                d.save()
+                if o:
+                    Deal.objects.create(creator=o, campaign=d)
+                    return back(r, "direct/", "دعوة جديدة • " + d.title, o)
+                return back(
+                    r,
+                    "campaigns/",
+                    d.title + " • " + d.get_state_display(),
+                    d.brand if manager else None,
+                )
+        return show(form=form, person=o, obj=obj)
+    if page == "campaign":
+        d = get_object_or_404(camps, pk=pk)
+        mine = apps.filter(campaign=d, creator=p).first() if c else None
+        if post:
+            check(c and p.state == "active" and not mine and p.phone)
+            with transaction.atomic():
+                d = Campaign.objects.select_for_update().get(pk=pk)
+                if not d.available:
+                    messages.error(r, "انتهى التقديم.")
+                    return redirect(r.path)
+                _, created = Deal.objects.get_or_create(creator=p, campaign=d)
+                if created:
+                    return back(r, "applications/", "تقديم جديد • " + d.title, d.brand)
+        return show(d=d, mine=mine, rows=apps.filter(campaign=d))
+    if page in ("direct", "applications", "won"):
+        rows = {"direct": direct, "applications": apps, "won": won}[page]
+        if q:
+            rows = rows.filter(
+                Q(campaign__title__icontains=q)
+                | Q(creator__name__icontains=q)
+                | Q(campaign__brand__name__icontains=q)
+            )
+        if r.GET.get("status", "").isdigit():
+            rows = rows.filter(status=r.GET["status"])
+        return show(rows=rows)
+    if page == "deal":
+        x = get_object_or_404(deals, pk=pk)
+        if post:
+            return decide(r, p, pk, manager)
+        peer = x.campaign.brand if c else x.creator
+        opts = ([4, 5] if x.status not in [4, 5] else []) if manager else actions(p, x)
+        return show(
+            d=x.campaign,
+            x=x,
+            peer=peer,
+            opts=opts,
+            phone=peer.phone
+            if not manager and x.status == 3 and peer.state == "active"
+            else "",
+        )
+    if page == "plans" and manager and post and "manual" in r.POST:
+        who = get_object_or_404(brands, pk=r.POST["brand"])
+        k = int(r.POST["months"]) if r.POST["months"] in ("4", "12") else 0
+        ref = "".join(r.POST["reference"].split()).upper()[:65]
+        check(k and ref)
+        if Payment.objects.filter(reference=ref).exclude(status="rejected").exists():
+            messages.error(r, "الرقم المرجعي مسجّل.")
+            return redirect(r.path)
+        Payment.objects.create(
+            profile=who, months=k, egp=cfg.four if k == 4 else cfg.annual, reference=ref
+        )
+        return back(r, "plans/", "اتسجلت الدفعة للمراجعة")
+    if page in ("plans", "settings"):
+        if manager:
+            form = editor(
+                r,
+                Site,
+                "four annual"
+                if page == "plans"
+                else "headline accent intro registration moderation",
+                cfg,
+            )
+            if form.is_valid():
+                form.save()
+                return back(r, page + "/", "تم حفظ الإعدادات")
+            if q:
+                payments = payments.filter(
+                    Q(reference__icontains=q)
+                    | Q(profile__name__icontains=q)
+                    | Q(profile__user__email__icontains=q)
+                    | Q(profile__user__first_name__icontains=q)
+                    | Q(profile__user__last_name__icontains=q)
+                )
+            if r.GET.get("filter") in ("pending", "approved", "rejected"):
+                payments = payments.filter(status=r.GET["filter"])
+            return show(
+                form=form, brands=brands, rows=payments if page == "plans" else []
+            )
+        check(b and page == "plans")
+        return billing(r, p, context)
+    if page == "history":
+        check(manager)
+        return show(events=Event.objects.filter(title__icontains=q)[:150])
+    if page in ("reports", "alerts"):
+        if page == "reports":
+            if post:
+                if manager:
+                    ev = get_object_or_404(reports, pk=r.POST.get("pk"))
+                    ev.closed = not ev.closed
+                    ev.save()
+                    return back(
+                        r,
+                        "reports/",
+                        "تم تحديث البلاغ",
+                        Profile.objects.filter(user=ev.actor).first(),
+                    )
+                event(
+                    r,
+                    "بلاغ من " + p.name,
+                    message=r.POST["message"][:1500],
+                    kind="report",
+                )
+                messages.success(r, "وصل البلاغ للإدارة")
+                return redirect(r.path)
+            return show(events=reports if manager else reports.filter(actor=r.user))
+        notices = Event.objects.filter(kind="notice")
+        if post:
+            check(manager)
+            if "pk" in r.POST:
+                ev = get_object_or_404(notices, pk=r.POST["pk"], target=None)
+                ev.closed = True
+                ev.save()
+                return back(r, "alerts/", "تم سحب الإشعار")
+            event(
+                r,
+                r.POST["title"],
+                message=r.POST["message"][:1500],
+                kind="notice",
+                audience=r.POST["audience"],
+            )
+            return redirect(r.path)
+        return show(
+            events=notices.filter(closed=False)
+            if manager
+            else notices.filter(
+                Q(target=p) | Q(audience__in=["all", p.role]), closed=False
+            )
+        )
+    raise Http404

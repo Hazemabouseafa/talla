@@ -1,0 +1,20 @@
+from django.urls import include, path
+
+from .google import setup, sign_in
+from .readiness import health
+from .views import dashboard, home, media, payment_updates, proof, review
+
+urlpatterns = [
+    path("", home),
+    path("health/", health),
+    path("setup/google/", setup),
+    path("accounts/google/login/", sign_in),
+    path("accounts/", include("allauth.urls")),
+    path("panel/", dashboard),
+    path("panel/payments/updates/", payment_updates),
+    path("panel/<str:page>/", dashboard),
+    path("panel/<str:page>/<int:pk>/", dashboard),
+    path("proof/<int:pk>/", proof),
+    path("review/<int:pk>/", review),
+    path("files/<str:kind>/<int:pk>/", media),
+]
