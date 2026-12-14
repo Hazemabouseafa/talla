@@ -4,11 +4,11 @@
 
 ## ١. جهّز المشروع
 
-اربط Coolify بمستودع Hazemabouseafa/talla على فرع main. تأكد من وجود Dockerfile وdocker-compose.yml في الجذر. في Coolify اختار Docker Compose وحدد الملف docker-compose.yml. اربط الدومين https://talla.cc بخدمة web على المنفذ الداخلي 8000. وجّه DNS إلى الـVPS وفعّل HTTPS. قاعدة البيانات db داخل الشبكة الخاصة بالمشروع.
+اربط Coolify بمستودع Hazemabouseafa/talla على فرع main. تأكد من وجود Dockerfile وdocker-compose.yml في الجذر. في Coolify اختار Docker Compose وحدد الملف docker-compose.yml. اربط الدومين https://example.com بخدمة web على المنفذ الداخلي 8000. وجّه DNS إلى الـVPS وفعّل HTTPS. قاعدة البيانات db داخل الشبكة الخاصة بالمشروع.
 
 ## ٢. متغيرات التشغيل قبل أول Deploy
 
-حدّث تعريف Compose في Coolify من الفرع main. في Environment Variables ضمن Production أضف ADMIN_EMAIL بقيمة بريد Google الأساسي لمدير الموقع مع تفعيل Runtime. اترك HOSTNAME_PUBLIC على talla.cc. لا تضع مفاتيح Google في المستودع.
+حدّث تعريف Compose في Coolify من الفرع main. في Environment Variables ضمن Production أضف ADMIN_EMAIL بقيمة بريد Google الأساسي لمدير الموقع مع تفعيل Runtime. احذف HOSTNAME_PUBLIC القديم إن وجد. لا تضع مفاتيح Google في المستودع.
 
 يستخدم هذا الملف [توليد القيم في Coolify](https://coolify.io/docs/applications/builds/docker-compose#generated-stack-values). تأكد بعد تحميل التعريف من وجود القيم التالية في Environment Variables.
 
@@ -24,14 +24,14 @@
 
 ## ٣. تشغيل الموقع وتفعيل Google
 
-عند التشغيل يجمع التطبيق الملفات الثابتة وينشئ جداول قاعدة البيانات ويفحص الإعدادات وإمكانية كتابة المرفقات. انتظر وصول web وdb لحالة Healthy. افتح https://talla.cc/health/ وتأكد من ظهور ok. قبل إعداد Google لا يستقبل الموقع تسجيلات.
+عند التشغيل يجمع التطبيق الملفات الثابتة وينشئ جداول قاعدة البيانات ويفحص الإعدادات وإمكانية كتابة المرفقات. انتظر وصول web وdb لحالة Healthy. افتح https://example.com/health/ وتأكد من ظهور ok. قبل إعداد Google لا يستقبل الموقع تسجيلات.
 
 1. افتح [Google Cloud](https://console.cloud.google.com/auth/clients) واختر OAuth client من نوع Web application. أكمل بيانات التطبيق والجمهور وانشر شاشة الموافقة للمستخدمين المستهدفين.
 2. أضف هذا العنوان إلى Authorized redirect URIs بالشرطة الأخيرة كما هو.
 
-       https://talla.cc/accounts/google/login/callback/
+       https://example.com/accounts/google/login/callback/
 
-3. افتح https://talla.cc/setup/google/ وأدخل قيمة SERVICE_PASSWORD_64_SETUP من Coolify وClient ID وClient Secret. تأكد من بريد المدير المعروض قبل الحفظ. صفحة التهيئة تتوقف بعد الحفظ.
+3. افتح https://example.com/setup/google/ وأدخل قيمة SERVICE_PASSWORD_64_SETUP من Coolify وClient ID وClient Secret. تأكد من بريد المدير المعروض قبل الحفظ. صفحة التهيئة تتوقف بعد الحفظ.
 4. ادخل بحساب المدير من الرئيسية. ستظهر لوحة الإدارة تلقائيًا بعد التحقق من البريد. لتعديل بيانات الربط استخدم «تسجيل Google» في اللوحة.
 5. بعد نجاح الدخول تُغلق التهيئة الأولى تلقائيًا. حافظ على وحدات التخزين والقيم المولّدة عند إعادة النشر.
 
@@ -50,7 +50,7 @@
 
 التحقق المحلي تم باستخدام PostgreSQL 17.12، مع إنشاء الجداول من الصفر وجمع الملفات الثابتة وفحص الإطلاق و20 اختبارًا منفصلًا. تم التحقق من قراءة Docker Compose بملف متغيرات بناء فارغ ثم بقيم تشغيل منفصلة. تم التحقق من توفر الحزم المستهدفة لـPython 3.13 على Linux x86_64. لا تشمل هذه النتائج بناء صورة Docker فعليًا أو نشر Coolify أو الدخول بمفاتيح Google الفعلية أو تنفيذ تحويل مالي.
 
-## رابط Coolify المؤقت
+## تغيير الدومين
 
-اترك HOSTNAME_PUBLIC=talla.cc للدومين الأساسي. يقرأ التطبيق COOLIFY_URL وCOOLIFY_FQDN تلقائيًا عند توفرهما. لو ظهر 400 على عنوان إضافي، انسخ اسم المضيف من شريط العنوان إلى TALLA_EXTRA_HOSTS في Environment Variables لخدمة web ثم احفظ وأعد النشر. يمكن فصل عدة عناوين بفاصلة إنجليزية. لا تستخدم نجمة.
-رابط HTTP المؤقت مخصص لمعاينة الصفحة العامة فقط. استخدم https://talla.cc/setup/google/ للإعداد بعد ربط الدومين وتفعيل HTTPS.
+استبدل example.com في الأمثلة بعنوانك. غيّر Domains لخدمة web في Coolify ثم احفظ وأعد النشر. التطبيق يقرأ COOLIFY_URL وCOOLIFY_FQDN ويختار أول رابط HTTPS كعنوان أساسي. عند غياب العناوين يستخدم localhost لفحص التشغيل فقط. إذا لم يمرر Coolify العنوان، ضع الرابط الكامل في TALLA_EXTRA_HOSTS ثم أعد النشر. افصل العناوين بفاصلة إنجليزية واحذف العناوين القديمة.
+روابط HTTP المعرّفة صراحة مخصصة للمعاينة العامة فقط. عند تغيير الدومين انسخ رابط العودة الجديد من /setup/google/ أو إعدادات Google بلوحة الإدارة وحدّث Authorized redirect URIs في Google Cloud واحذف الرابط القديم.

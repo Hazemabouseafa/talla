@@ -1,7 +1,6 @@
 import os
 from urllib.parse import urlsplit
 
-from django.core.exceptions import ImproperlyConfigured
 from django.http.request import split_domain_port
 
 
@@ -21,26 +20,25 @@ def hostname(value):
     return None
 
 
-def public_host():
-    host = hostname(os.getenv("HOSTNAME_PUBLIC", "talla.cc"))
-    if not host:
-        raise ImproperlyConfigured("Invalid HOSTNAME_PUBLIC")
-    return host
-
-
-def configured_hosts(primary):
-    hosts = [primary]
-    if primary == "talla.cc":
-        hosts.append("www.talla.cc")
+def deployment_hosts():
+    secure, unspecified, plain = [], [], []
     for key in (
         "COOLIFY_URL",
+        "SERVICE_URL_WEB",
         "COOLIFY_FQDN",
         "SERVICE_FQDN_WEB",
-        "SERVICE_URL_WEB",
         "TALLA_EXTRA_HOSTS",
     ):
         for value in os.getenv(key, "").split(","):
+            value = value.strip().lower()
             domain = hostname(value)
-            if domain and domain not in hosts:
-                hosts.append(domain)
-    return hosts
+            if not domain:
+                continue
+            if value.startswith("https://"):
+                secure.append(domain)
+            elif value.startswith("http://"):
+                plain.append(domain)
+            else:
+                unspecified.append(domain)
+    hosts = list(dict.fromkeys(secure + unspecified + plain))
+    return hosts or ["localhost"], set(plain) - set(secure)
