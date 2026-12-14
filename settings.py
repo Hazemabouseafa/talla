@@ -3,17 +3,17 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-from hosts import deployment_hosts
+from hosts import configured_hosts, public_host
 
 BASE_DIR = Path(__file__).parent
 SECRET_KEY = os.environ["SECRET_KEY"]
-ALLOWED_HOSTS, HTTP_PREVIEW_HOSTS = deployment_hosts()
-HOST = ALLOWED_HOSTS[0]
-if len(SECRET_KEY) < 50:
+HOST = public_host()
+if len(SECRET_KEY) < 50 or not HOST or "://" in HOST or "/" in HOST:
     raise ImproperlyConfigured(
-        "Set a random SECRET_KEY of 50+ characters."
+        "Set a random SECRET_KEY of 50+ characters and a bare public hostname."
     )
 DEBUG = False
+ALLOWED_HOSTS = configured_hosts(HOST)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 CSRF_TRUSTED_ORIGINS = ["https://" + HOST]
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
