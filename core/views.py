@@ -508,6 +508,9 @@ def dashboard(r, page="", pk=None):
             else:
                 new.save()
             r.session.pop("requested_role", None)
+            if not reserved and new.role == "creator":
+                r.session["creator_guide"] = "start"
+                return back(r, "profile/", "تم إنشاء الحساب")
             return back(r, "", "تم إنشاء الحساب")
         return render(r, "panel.html", dict(ctx(r), signup=form))
     if not manager and p.state == "blocked":
@@ -690,6 +693,12 @@ def dashboard(r, page="", pk=None):
         if manager:
             fields += " state" + (" expiry" if o.role == "brand" else "")
         form = editor(r, Profile, fields, o) if editing else None
+        onboarding = ""
+        if c and page == "profile":
+            if not post:
+                onboarding = r.session.pop("creator_guide", "")
+            elif r.POST.get("creator_guide") == "1":
+                onboarding = "correct"
         if editing and not manager:
             form.fields["name"].label = (
                 "اسم البراند" if b else "اسمك زي ما هيظهر للبراندات"
@@ -734,16 +743,25 @@ def dashboard(r, page="", pk=None):
                     v = vf.save(commit=False)
                     v.creator = p
                     v.save()
+                    if onboarding:
+                        r.session["creator_guide"] = "finish"
                     return back(r, "profile/", "تم رفع الفيديو")
+                if onboarding:
+                    r.session["creator_guide"] = "video"
                 messages.error(r, str(vf.errors.as_text()))
                 return redirect(r.path)
             if form.is_valid():
                 form.save()
+                if onboarding:
+                    r.session["creator_guide"] = (
+                        "finish" if p.clip_set.exists() else "video"
+                    )
                 return back(
                     r, r.path[7:], "تم تحديث الملف الشخصي", o if manager else None
                 )
         return show(
             person=o,
+            onboarding=onboarding,
             form=form,
             clips=o.clip_set.all() if editing else o.clip_set.filter(visible=True),
             favorite=b and p.favorites.filter(pk=o.pk).exists(),

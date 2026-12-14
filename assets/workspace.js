@@ -17,6 +17,7 @@
   const creator = root.dataset.role === 'creator';
   const editing = root.classList.contains('editProfile');
   const key = 'talla:guide:1:' + root.dataset.user + ':' + (editing ? 'profile' : 'home');
+  const onboarding = creator && editing && root.dataset.onboarding;
   const steps = [];
   function step(element, title, description) {
     if (document.querySelector(element)) steps.push({element, popover: {title, description}});
@@ -34,23 +35,66 @@
     step('.metrics','تابع الطلبات',creator?'اضغطي على الأرقام علشان تراجعي دعواتك وتقديماتك.':'اضغط على الإحصائيات لمراجعة الحملات والطلبات والتعاونات.');
     step('.account summary','قائمة حسابك','من هنا تقدر تعدّل الملف، تعيد الجولة أو تسجّل خروجك.');
   }
+  const profile = document.querySelector('#editProfile');
+  const upload = document.querySelector('#uploadSample');
+  if (onboarding) {
+    const [identity, about, work, save, video] = steps;
+    identity.popover.title = 'أهلاً بيكي في طلّة';
+    identity.popover.description = 'راجعِي اسمك ورقم واتساب. تقدري تعدّلي البيانات هنا قبل ما تضغطي التالي.';
+    for (const current of [identity, about, work]) {
+      current.popover.onNextClick = () => {
+        const invalid = document.querySelector(current.element).querySelector(':invalid');
+        if (invalid) return invalid.reportValidity();
+        guide.moveNext();
+      };
+    }
+    save.popover.title = 'احفظي بروفايلك';
+    save.popover.description = 'هنحفظ اللي كتبتيه ونكمّل مع بعض عند أول فيديو.';
+    save.popover.nextBtnText = 'حفظ ومتابعة';
+    save.popover.onNextClick = () => profile.requestSubmit();
+    video.element = '#uploadSample';
+    video.popover.description = 'اختاري فيديو من تصويرك واضغطي رفع الفيديو. تقدري كمان ترفعيه بعدين من نماذج شغلي.';
+    video.popover.nextBtnText = 'هرفعه بعدين';
+    video.popover.onNextClick = () => {
+      if (upload.elements.video.files.length) upload.requestSubmit(upload.querySelector('[name=upload]'));
+      else guide.moveNext();
+    };
+    step('.profileHeading','بياناتك اتحفظت',root.querySelector('progress').value === root.querySelector('progress').max
+      ? 'كمّلتي كل خطوات البروفايل. تقدري تتابعي حالة حسابك من لوحة التحكم.'
+      : 'تقدري تكمّلي باقي الخطوات في أي وقت من الملف الشخصي.');
+    steps.at(-1).popover.onNextClick = () => location.assign('/panel/');
+    for (const form of [profile, upload]) {
+      form.addEventListener('submit', () => {
+        if (!guide.isActive()) return;
+        const marker = document.createElement('input');
+        marker.type='hidden';
+        marker.name='creator_guide';
+        marker.value='1';
+        form.append(marker);
+      });
+    }
+  }
   const guide = window.driver.js.driver({
     steps, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     showProgress:true, progressText:'{{current}} من {{total}}', nextBtnText:'التالي',
-    prevBtnText:'السابق', doneBtnText:'تمام', popoverClass:'tallaGuide',
+    prevBtnText:'السابق', doneBtnText:onboarding?'لوحة التحكم':'تمام', popoverClass:'tallaGuide',
     stageRadius:15, stagePadding:5, overlayOpacity:.48,
     onPopoverRender: pop => {
+      if (onboarding && guide.getActiveIndex() === 4) {
+        const updateLabel = () => pop.nextButton.textContent = upload.elements.video.files.length ? 'رفع ومتابعة' : 'هرفعه بعدين';
+        upload.elements.video.onchange = updateLabel;
+        updateLabel();
+      }
       pop.closeButton.setAttribute('aria-label','تخطي الجولة');
       pop.closeButton.textContent='تخطي';
     }
   });
-  function start() {
+  function start(index = 0) {
     if (menu) menu.open=false;
     try {localStorage.setItem(key,'seen')} catch {}
-    guide.drive();
+    guide.drive(index);
   }
-  root.querySelector('[data-tour]').addEventListener('click',start);
-  const profile = document.querySelector('#editProfile');
+  root.querySelector('[data-tour]').addEventListener('click',()=>start());
   if (profile) {
     let dirty = false;
     profile.addEventListener('input',()=>dirty=true);
@@ -68,5 +112,10 @@
   }
   let first=false;
   try {first=!localStorage.getItem(key)} catch {}
-  if (replay || (first && !editing && root.querySelector('progress'))) start();
+  if (onboarding) {
+    try {localStorage.setItem('talla:guide:1:' + root.dataset.user + ':home','seen')} catch {}
+    const error = profile.querySelector('.errorlist')?.closest('fieldset');
+    const correction = steps.findIndex(step => step.element === '#' + error?.id);
+    start({start:0, video:4, finish:5, correct:Math.max(0,correction)}[onboarding]);
+  } else if (replay || (first && !editing && root.querySelector('progress'))) start();
 })();

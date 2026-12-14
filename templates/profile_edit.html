@@ -1,4 +1,4 @@
-<div class="editProfile" data-role="{{ profile.role }}" data-user="{{ profile.pk }}">
+<div class="editProfile" data-onboarding="{{ onboarding }}" data-role="{{ profile.role }}" data-user="{{ profile.pk }}">
 <form method=post enctype="multipart/form-data" class="panel form" id=editProfile>
 {% csrf_token %}{{ form.non_field_errors }}
 <div class=profileHeading>{% include 'avatar.html' with o=profile %}<div><h3>{{ profile.name }}</h3><div class=completion><progress value="{{ completed }}" max="{{ total }}"></progress>اكتمل {{ completed }} من {{ total }}</div></div>
@@ -16,7 +16,7 @@
 </form>
 {% if c %}<section class="panel form" id=portfolio><h3>نماذج شغلي</h3>
 <p>اختاري فيديو من تصويرك يوضّح أسلوبك. احفظي تغييرات البروفايل قبل رفع الفيديو.</p>
-<form method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٥٠ ميجا<input type=file name=video accept="video/mp4,video/webm" required></label><button class="btn primary" name=upload>رفع الفيديو</button></form>
+<form id=uploadSample method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٥٠ ميجا<input type=file name=video accept="video/mp4,video/webm" required></label><button class="btn primary" name=upload>رفع الفيديو</button></form>
 {% for clip in clips %}<video controls preload=metadata playsinline src="/files/clip/{{ clip.pk }}/"></video><form method=post>{% csrf_token %}<button class=text name=clip value="{{ clip.pk }}">حذف الفيديو</button></form>{% endfor %}
 </section>{% endif %}
 </div>
