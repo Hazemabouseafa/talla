@@ -17,6 +17,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from .google import enabled, google_context, owner
+from .phones import PhoneField
 from .models import (
     CATEGORIES,
     STATES,
@@ -298,20 +299,6 @@ LABELS = dict(
 )
 
 
-def normalize_phone(value):
-    digits = value.strip().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
-    digits = "".join(digits.split()).replace("-", "")
-    if digits.startswith("+"):
-        return digits[1:]
-    if (
-        len(digits) == 11
-        and digits.startswith(("010", "011", "012", "015"))
-        and digits.isdecimal()
-    ):
-        return "2" + digits
-    return digits
-
-
 def editor(r, model, fields, obj=None):
     form = modelform_factory(
         model,
@@ -322,25 +309,12 @@ def editor(r, model, fields, obj=None):
             for k in ["delivery", "deadline", "expiry"]
         },
     )
-    data = r.POST or None
-    if data and "phone" in form.base_fields and "phone" in data:
-        data = data.copy()
-        data["phone"] = normalize_phone(data["phone"])
-    f = form(data, r.FILES or None, instance=obj)
-    if "phone" in f.fields and (obj is None or not admin(r.user)):
-        f.fields["phone"].required = True
-        f.fields["phone"].widget = forms.TextInput(
-            attrs={
-                "dir": "ltr",
-                "inputmode": "tel",
-                "placeholder": "01012345678",
-                "autocomplete": "tel",
-            }
-        )
-        f.fields[
-            "phone"
-        ].help_text = (
-            "رقم مصري أو رقم دولي بكود الدولة. بيظهر للطرف التاني بعد قبول التعاون فقط."
+    f = form(r.POST or None, r.FILES or None, instance=obj)
+    if "phone" in f.fields:
+        f.fields["phone"] = PhoneField(
+            region=r.POST.get("phone_region"),
+            saved=obj.phone if obj else "",
+            required=obj is None or not admin(r.user),
         )
     if "photo" in f.fields:
         f.fields["photo"].widget = forms.FileInput(

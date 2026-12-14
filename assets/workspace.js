@@ -174,7 +174,7 @@
     if (document.querySelector(element)) steps.push({element, popover: {title, description}});
   }
   if (editing) {
-    step('#identity','الاسم ورقم واتساب','الرقم المصري ينفع يبدأ بـ 01. لو رقم دولي، اكتب كود الدولة. التواصل متاح بعد قبول التعاون بس.');
+    step('#identity','الاسم ورقم واتساب','اختار الدولة من القائمة واكتب رقم واتساب المحلي. التواصل متاح بعد قبول التعاون بس.');
     step('#about',creator?'إيه اللي بيميّز شغلك؟':'عرّفنا بالبراند',creator?'اختاري صورة واضحة واكتبي سطرين عن نوع الفيديوهات اللي بتحبي تصوّريها.':'ارفع اللوجو واكتب نبذة قصيرة عن منتجاتك ونوع المحتوى اللي بتدور عليه.');
     if (creator) step('#work','خلّي الوصول ليكي أسهل','حددي محافظتك وتخصصك وخبرتك. تقدري تسيبي السعر فاضي لو بيتغير حسب المطلوب.');
     step('#saveProfile','احفظ التغييرات',creator?'احفظي بياناتك الأول، وبعدين ارفعي نموذج شغل من القسم اللي تحت.':'بعد الحفظ تقدر تختار صانعة محتوى من صفحة اكتشف المواهب.');
@@ -191,7 +191,7 @@
   if (onboarding && !creator) {
     const [identity,about,save] = steps;
     identity.popover.title = 'أهلاً بيك في طلّة';
-    identity.popover.description = 'اكتب اسم البراند بدل اسمك الشخصي وراجع رقم واتساب اللي هتتواصل عليه بعد قبول التعاون.';
+    identity.popover.description = 'اكتب اسم البراند بدل اسمك الشخصي واختار الدولة واكتب رقم واتساب المحلي.';
     for (const item of [identity,about]) {
       item.popover.onNextClick = () => {
         const invalid = document.querySelector(item.element).querySelector(':invalid');
@@ -205,7 +205,7 @@
   if (onboarding && creator) {
     const [identity, about, work, save, video] = steps;
     identity.popover.title = 'أهلاً بيكي في طلّة';
-    identity.popover.description = 'راجعِي اسمك ورقم واتساب. تقدري تعدّلي البيانات هنا قبل ما تضغطي التالي.';
+    identity.popover.description = 'راجعي اسمك واختاري الدولة واكتبي رقم واتساب المحلي. تقدري تعدّلي البيانات هنا قبل ما تضغطي التالي.';
     for (const current of [identity, about, work]) {
       current.popover.onNextClick = () => {
         const invalid = document.querySelector(current.element).querySelector(':invalid');

@@ -110,3 +110,49 @@ class OnboardingTests(TestCase):
         brand.phone = ""
         brand.save()
         self.assertNotContains(self.client.get(path), "https://wa.me/")
+
+
+class PhoneSelectionTests(TestCase):
+    def test_international_phone_selection(self):
+        from .phones import PhoneField, countries, split_saved
+        from django.core.exceptions import ValidationError
+        import phonenumbers as numbers
+
+        self.assertEqual(set(dict(countries())), numbers.SUPPORTED_REGIONS)
+        for country, local, full in [
+            ("EG", "٠١٠١٢٣٤٥٦٧٨", "201012345678"),
+            ("SA", "0501234567", "966501234567"),
+            ("AE", "+971 50 123 4567", "971501234567"),
+            ("GB", "07700 900123", "447700900123"),
+            ("CA", "4165550123", "14165550123"),
+            ("US", "2025550123", "12025550123"),
+        ]:
+            field = PhoneField(region=country, saved="", required=True)
+            self.assertEqual(field.clean(local), full)
+            region, number = split_saved(full)
+            self.assertEqual(region, country)
+            self.assertEqual(field.clean(number), full)
+        with self.assertRaises(ValidationError):
+            PhoneField(region="EG", saved="", required=True).clean("+966501234567")
+
+    @override_settings(SECURE_SSL_REDIRECT=False, ALLOWED_HOSTS=["testserver"])
+    def test_registration_and_profile(self):
+        from .models import Profile
+
+        Site.objects.create(pk=1)
+        self.client.force_login(get_user_model().objects.create_user("country_test"))
+        self.assertContains(self.client.get("/panel/"), 'name="phone_region"')
+        self.client.post(
+            "/panel/",
+            dict(role="brand", name="Store", phone_region="SA", phone="0501234567"),
+        )
+        self.assertEqual(Profile.objects.get().phone, "966501234567")
+        path = "/panel/profile/"
+        self.assertContains(self.client.get(path), 'value="SA" selected')
+        bad = self.client.post(path, dict(name="Store", phone_region="EG", phone="12"))
+        self.assertContains(bad, 'value="EG" selected')
+        self.assertContains(bad, 'value="12"')
+        self.client.post(
+            path, dict(name="Store", phone_region="EG", phone="01012345678")
+        )
+        self.assertEqual(Profile.objects.get().phone, "201012345678")
