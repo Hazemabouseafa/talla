@@ -1,10 +1,10 @@
 {% if page == 'people' or page == 'favorites' or page == 'campaigns' or page == 'brands' or page == 'direct' or page == 'applications' or page == 'won' or page == 'history' %}
-<form class="tools flex">{% if brand_walk %}<input type=hidden name=guide value=brand>{% elif creator_walk %}<input type=hidden name=guide value=creator>{% endif %}<input name=q value="{{ q }}" placeholder="بحث بالاسم">
+<form class="tools flex">{% if brand_walk %}<input type=hidden name=guide value=brand>{% elif creator_walk %}<input type=hidden name=guide value=creator>{% endif %}<input name=q value="{{ q }}" placeholder="{% if collaboration_guide %}اسم الحملة أو الطرف التاني{% else %}بحث بالاسم{% endif %}">
 {% if page == 'people' or page == 'favorites' or page == 'campaigns' %}
 <select name=category aria-label="التخصص"><option value="">كل التخصصات</option>{% for n,cat in cats %}<option value="{{ n }}" {% if request.GET.category == n|stringformat:'s' %}selected{% endif %}>{{ cat }}</option>{% endfor %}</select>
 {% if page != 'campaigns' %}<select name=experience aria-label="الخبرة"><option value="">مستوى الخبرة</option><option value=new {% if request.GET.experience == 'new' %}selected{% endif %}>موهبة جديدة</option><option value=mid {% if request.GET.experience == 'mid' %}selected{% endif %}>خبرة متوسطة</option><option value=pro {% if request.GET.experience == 'pro' %}selected{% endif %}>محترفة</option></select>
 <input type=number min=0 name=price value="{{ request.GET.price }}" placeholder="أقصى سعر بالجنيه"><input name=city placeholder="المحافظة" value="{{ request.GET.city }}">{% endif %}
-{% elif page == 'direct' or page == 'applications' or page == 'won' %}
+{% elif page == 'direct' or page == 'applications' or page == 'won' and manager %}
 <select name=status aria-label="الحالة"><option value="">كل الحالات</option>{% for n,t in states %}<option value="{{ n }}" {% if request.GET.status == n|stringformat:'s' %}selected{% endif %}>{% if not n and page == 'direct' %}في الانتظار{% else %}{{ t }}{% endif %}</option>{% endfor %}</select>{% endif %}
 <button class=solid>بحث</button><a href="{{ request.path }}{% if brand_walk %}?guide=brand{% elif creator_walk %}?guide=creator{% endif %}">مسح الفلاتر</a></form>{% endif %}
 {% if page == 'people' or page == 'favorites' or page == 'brands' %}
@@ -24,7 +24,13 @@
 {% if 3 in opts %}<p>القبول بيفتح التواصل عبر واتساب للطرفين.</p>{% endif %}
 <form class="flex dealActions" method=post>{% csrf_token %}{% for n in opts %}{% if n != 6 %}<button class="{% if n == 3 %}solid{% else %}outline{% endif %}" name=status value="{{ n }}">{% if b and x.status == 6 and n == 3 %}قبول الأجر المقترح{% elif b and x.status == 6 and n == 4 %}رفض وإنهاء الدعوة{% elif n == 1 %}مراجعة{% elif n == 2 %}قائمة مختصرة{% elif n == 3 %}قبول{% elif n == 4 %}رفض{% else %}إلغاء{% endif %}</button>{% endif %}{% endfor %}</form>
 {% if 6 in opts %}<form method=post>{% csrf_token %}<label>اقتراح أجر مختلف بالجنيه<input required name=counter type=number value="{{ d.price }}" min=1></label><textarea name=note maxlength=300 placeholder="ملاحظاتك"></textarea><button name=status value=6 class="solid wide">طلب تعديل</button></form>{% endif %}
-{% if phone %}<a href="https://wa.me/{{ phone }}" target=_blank rel=noreferrer>التواصل عبر واتساب</a>{% elif x.status == 3 and not manager %}<p>بانتظار إضافة رقم واتساب من الطرف التاني.</p>{% endif %}
+{% if collaboration_guide %}
+<section class=contactPeer>
+<h3>التعاون مع {{ peer.name }}</h3>
+{% if phone %}<p>اتفقوا على موعد التسليم وطريقة إرسال المحتوى. الرسالة مش هتتبعت إلا لما تضغط إرسال في واتساب.</p>
+<a class="btn primary" href="https://wa.me/{{ phone }}" target=_blank rel="noopener noreferrer">التواصل عبر واتساب</a>
+{% else %}<p class=noContact>التواصل على واتساب مش متاح حاليًا. ارجع للتعاون بعدين أو بلّغ الإدارة لو المشكلة مستمرة.</p>{% endif %}
+</section>{% endif %}
 {% elif c %}{% if mine %}<button class=outline data-go="deal/{{ mine.pk }}/{% if creator_walk %}?guide=creator{% endif %}">{{ mine.label }} ←</button>{% elif profile.state != 'active' %}<p class=applyNotice>حسابك محتاج اعتماد قبل التقديم.</p>{% elif not profile.phone %}<a class=applyNotice href="/panel/profile/#id_phone">كمّلي رقم واتساب الأول</a>{% elif d.available %}<form method=post>{% csrf_token %}<p>بالتقديم بتوافقي على مشاركة رقم واتساب مع البراند بعد القبول.</p><button class="solid wide">قدّمي على الحملة</button></form>{% else %}<p class=applyNotice>التقديم اتقفل.</p>{% endif %}
 {% else %}<button class=outline data-go="edit/{{ d.pk }}/">إدارة الحملة</button>{% if b %}<p class=campaignStatus>حالة الحملة • {{ d.get_state_display }}</p>{% endif %}<h3 id=applicants>المتقدمات</h3>{% include 'rows.html' %}{% endif %}</div>
 {% elif page == 'profile' and not manager %}

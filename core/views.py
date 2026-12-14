@@ -632,6 +632,9 @@ def dashboard(r, page="", pk=None):
             or page in ("people", "person", "new", "invite", "plans")
         ) and r.GET.get("guide") == "brand"
 
+    if not manager and not page and r.GET.get("guide") != "choose":
+        context["latest_accepted"] = won.first()
+
     def show(**kw):
         return render(r, "dashboard.html", {**context, **kw})
 
@@ -922,7 +925,7 @@ def dashboard(r, page="", pk=None):
             )
         if r.GET.get("status", "").isdigit():
             rows = rows.filter(status=r.GET["status"])
-        return show(rows=rows)
+        return show(rows=rows, collaboration_guide=page == "won" and not manager)
     if page == "deal":
         x = get_object_or_404(deals, pk=pk)
         if post:
@@ -933,6 +936,7 @@ def dashboard(r, page="", pk=None):
             d=x.campaign,
             x=x,
             peer=peer,
+            collaboration_guide=not manager and x.status == 3,
             opts=opts,
             phone=peer.phone
             if not manager and x.status == 3 and peer.state == "active"

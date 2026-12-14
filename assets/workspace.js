@@ -12,6 +12,22 @@
       if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
     });
   }
+  const latest = document.querySelector('[data-latest]');
+  let showingAcceptance=false;
+  if (latest && window.driver?.js && !location.search.includes('tour=1')) {
+    const key = 'talla:accepted:' + latest.dataset.owner + ':' + latest.dataset.latest;
+    let seen = true;
+    try {seen = !!localStorage.getItem(key)} catch {}
+    if (!seen) {
+      try {localStorage.setItem(key,'seen')} catch {}
+      window.driver.js.driver({
+        steps:[{element:'.acceptedShortcut',popover:{title:'تم قبول التعاون',description:'افتح التعاونات المقبولة، واختار اسم الحملة علشان تلاقي زر واتساب. تقدر ترجع للقسم من قائمة الحساب فوق.'}}],
+        disableActiveInteraction:true,doneBtnText:'تمام',popoverClass:'tallaGuide',
+        animate:!matchMedia('(prefers-reduced-motion: reduce)').matches
+      }).drive();
+      showingAcceptance=true;
+    }
+  }
   const route = document.querySelector('[data-guide-page]')?.dataset.guidePage;
   if (route && window.driver?.js) {
     const tips = [];
@@ -21,7 +37,25 @@
     const follow = document.querySelector('[data-follow]');
     const creatorRoute = !follow && ['choose','campaigns','campaign','direct','applications','deal'].includes(route);
     const detail = document.querySelector('[data-source]');
-    if (follow && route === 'campaigns') {
+    const accepted = route === 'accepted' && document.querySelector('[data-accepted]');
+    if (accepted) {
+      const creator=accepted.dataset.roleName === 'creator';
+      if (accepted.dataset.accepted) {
+        tip('.walkTools a','مكان التعاونات المقبولة','من هنا أو من قائمة حسابك فوق، تقدر ترجع لكل التعاونات المقبولة سواء بدأت بحملة أو بدعوة مباشرة.');
+        tip('.contactPeer h3',creator?'راجعي اسم البراند':'راجع اسم صانعة المحتوى',creator?
+          'اتأكدي من اسم البراند والأجر النهائي وميعاد التسليم قبل التواصل.':'اتأكد إنك فاتح طلب صانعة المحتوى اللي اخترتها وراجع الأجر النهائي وميعاد التسليم.');
+        tip('.contactPeer a',creator?'تواصلي مع البراند':'تواصل مع صانعة المحتوى',creator?
+          'بعد الجولة اضغطي هنا لفتح واتساب. عرّفي نفسك واذكري اسم الحملة، وبعدها ابعتي الرسالة بنفسك.':
+          'بعد الجولة اضغط هنا لفتح واتساب. ابدأ باسم البراند والحملة واتفقوا على التسليم. مفيش رسالة بتتبعت تلقائيًا.');
+        tip('.noContact','التواصل غير متاح','تقدر ترجع للطلب من التعاونات لاحقًا أو تستخدم إبلاغ الإدارة.');
+      } else {
+        tip('form.tools','كل التعاونات المقبولة','هنا هتلاقي الحملات والدعوات اللي اتقبلت. ابحث باسم الحملة أو الطرف التاني.');
+        tip('.item[data-response="3"]',creator?'افتحي التعاون':'افتح التعاون',creator?
+          'اضغطي على اسم الحملة علشان تشوفي تفاصيل الاتفاق وتفتحي واتساب البراند.':
+          'اضغط على اسم صانعة المحتوى علشان تراجع الاتفاق وتفتح واتساب من التفاصيل.');
+        tip('.noRequests','مفيش تعاون مطابق','لو بتبحث امسح الفلاتر. أول ما يتم قبول طلب أو دعوة هتلاقي التعاون هنا.');
+      }
+    } else if (follow && route === 'campaigns') {
       tip('form.tools','دور على حملتك','ابحث باسم الحملة أو اختار التخصص وراجع حالة النشر على بطاقة الحملة.');
       tip('.tiles article button.outline','شوف المتقدمات','افتح تفاصيل الحملة علشان تشوف المتقدمات للحملة دي بس. إدارة الحملة مخصّصة لتعديل بياناتها.');
       tip('.tiles > p','مفيش نتائج','جرّب مسح الفلاتر أو ابدأ حملة جديدة.');
@@ -51,7 +85,7 @@
       tip('.dealActions [value="3"]',counter?'وافق على الأجر الجديد':'اقبل المتقدّمة',counter?'القبول بيعتمد المبلغ المقترح وبيفتح التواصل على واتساب.':'القبول بيحجز مكان في الحملة وبيفتح التواصل على واتساب للطرفين.');
       tip('.dealActions [value="4"]',counter?'رفض وإنهاء الدعوة':'رفض الطلب',counter?'الرفض بينهي الدعوة بالكامل. لو محتاج تفكّر، سيبها من غير رد دلوقتي.':'الرفض بينهي الطلب. لو لسه بتقارن بين المتقدمات، سيب الطلب مفتوح.');
       tip('.dealActions [value="5"]','في انتظار الرد','لو احتجت تسحب الدعوة قبل الرد استخدم إلغاء. لو طلبت تعديل هتلاقي الأجر المقترح هنا.');
-      tip('a[href^="https://wa.me/"]','التعاون اتقبل','اتفقوا على باقي تفاصيل التنفيذ عبر واتساب.');
+
       if (['4','5'].includes(detail.dataset.status)) tip('.panel.form .tag','انتهى الطلب','الحالة موضحة هنا ومفيش رد تاني مطلوب.');
     } else if (route === 'choose') {
       tip('#findCampaign','إنتِ اللي بتقدّمي','اختاري حملة مناسبة وقدّمي عليها. هتلاقي رد البراند في «تقديماتي».');
@@ -77,7 +111,7 @@
       tip('.dealActions:has([value="3"])','قبول أو رفض','القبول بيفتح التواصل على واتساب للطرفين. لو الدعوة مش مناسبة اختاري رفض. كل زر بينفّذ القرار فورًا بعد الجولة.');
       tip('form:has(input[name=counter])','عايزة تغيّري الأجر؟','اكتبي الأجر المقترح بالجنيه وأضيفي ملاحظاتك، وبعدها اضغطي طلب تعديل واستني رد البراند.');
       tip('.dealActions [value="5"]','إلغاء التقديم','لو مش هتقدري تنفّذي المطلوب تقدري تلغي تقديمك من هنا.');
-      tip('a[href^="https://wa.me/"]','تم القبول','افتحي واتساب من هنا علشان تتفقي مع البراند على باقي التفاصيل.');
+
     } else if (route === 'people') {
       tip('form.tools','مين مناسبة للبراند؟','ضيّق البحث بالتخصص والمحافظة، وبعدها اضغط بحث.');
       if (document.querySelector('.tiles article')) {
@@ -104,19 +138,26 @@
         'بعد ما تكمّل البيانات اضغط نشر الحملة أو احفظ مسودة. تابع حالة النشر من حملاتي وراجع المتقدمات من طلبات التقديم.');
     }
     if (tips.length) {
-      const tour=window.driver.js.driver({steps:tips,disableActiveInteraction:creatorRoute || !!follow, showProgress:true, progressText:'{{current}} من {{total}}',
+      const tour=window.driver.js.driver({steps:tips,disableActiveInteraction:creatorRoute || !!follow || !!accepted, showProgress:true, progressText:'{{current}} من {{total}}',
         nextBtnText:'التالي',prevBtnText:'السابق',doneBtnText:'تمام',popoverClass:'tallaGuide',
         animate:!matchMedia('(prefers-reduced-motion: reduce)').matches,
         onPopoverRender: pop=>{pop.closeButton.textContent='تخطي';pop.closeButton.setAttribute('aria-label','تخطي الجولة')}});
       document.querySelector('#explain').onclick=()=>tour.drive();
-      const key = follow && 'talla:review:1:' + follow.dataset.follow + ':' + route + ':' + (detail?.dataset.source || '') + ':' +
+      const key = accepted ? 'talla:contact:' + accepted.dataset.owner + ':' +
+        (accepted.dataset.accepted ? (document.querySelector('.contactPeer a')?'ready':'missing') : (document.querySelector('.noRequests')?'empty':'list')) : follow && 'talla:review:1:' + follow.dataset.follow + ':' + route + ':' + (detail?.dataset.source || '') + ':' +
         (detail?.dataset.status || (document.querySelector('.item[data-response]') ? 'items' : 'empty'));
       let auto = !follow || follow.dataset.auto === '1';
-      if (follow) {
+      if (accepted) {
+        auto = accepted.dataset.replayGuide === 'accepted';
+        try {
+          if (accepted.dataset.accepted) localStorage.setItem('talla:accepted:' + accepted.dataset.owner + ':' + accepted.dataset.accepted,'seen');
+        } catch {}
+      }
+      if (follow || accepted) {
         try { auto ||= !localStorage.getItem(key); } catch {}
       }
       if (auto && !document.querySelector('.errorlist') && !location.search.includes('&') && !performance.getEntriesByType('navigation').some(e=>e.type==='back_forward')) {
-        if (follow) { try {localStorage.setItem(key,'seen')} catch {} }
+        if (follow || accepted) { try {localStorage.setItem(key,'seen')} catch {} }
         tour.drive();
       }
     }
@@ -241,5 +282,5 @@
     const error = profile.querySelector('.errorlist')?.closest('fieldset');
     const correction = steps.findIndex(step => step.element === '#' + error?.id);
     start({start:0, video:4, finish:5, correct:Math.max(0,correction)}[onboarding]);
-  } else if (replay || (first && !editing && root.querySelector('progress'))) start();
+  } else if (replay || (!showingAcceptance && first && !editing && root.querySelector('progress'))) start();
 })();

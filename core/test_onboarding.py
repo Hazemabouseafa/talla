@@ -71,3 +71,42 @@ class OnboardingTests(TestCase):
             self.assertContains(choice, path)
             self.assertContains(self.client.get(path), f'data-guide-page="{page}"')
         self.assertNotContains(self.client.get("/panel/direct/"), "data-guide-page")
+
+    def test_accepted_contact_guide_for_both_roles(self):
+        from django.utils import timezone
+        from .models import Campaign, Deal, Profile
+
+        brand = Profile.objects.create(
+            user=get_user_model().objects.get(username="new_member"),
+            role="brand",
+            name="Studio",
+            phone="201000000001",
+        )
+        creator = Profile.objects.create(
+            user=get_user_model().objects.create_user("artist"),
+            role="creator",
+            name="Artist",
+            phone="201000000002",
+        )
+        campaign = Campaign.objects.create(
+            brand=brand,
+            title="Review",
+            category=1,
+            price=400,
+            delivery=timezone.localdate(),
+        )
+        deal = Deal.objects.create(campaign=campaign, creator=creator)
+        path = f"/panel/deal/{deal.pk}/"
+        self.assertNotContains(self.client.get(path), "https://wa.me/")
+        deal.status = 3
+        deal.save()
+        for member, peer in [(brand, creator), (creator, brand)]:
+            self.client.force_login(member.user)
+            self.assertContains(self.client.get("/panel/"), "data-latest=")
+            self.assertContains(
+                self.client.get("/panel/won/"), 'data-guide-page="accepted"'
+            )
+            self.assertContains(self.client.get(path), "https://wa.me/" + peer.phone)
+        brand.phone = ""
+        brand.save()
+        self.assertNotContains(self.client.get(path), "https://wa.me/")

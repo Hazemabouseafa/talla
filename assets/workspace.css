@@ -78,3 +78,12 @@
 #app .dealActions{flex-wrap:wrap;margin-block:16px}
 #app .dealActions [value="4"]{color:#982141;border-color:#e5a9bc}
 .accountList{max-height:calc(100dvh - 96px);overflow:auto}
+.acceptedShortcut,.contactPeer{background:#eef9f4;color:#184e42;border-radius:18px;padding:18px 22px;margin:0 0 20px;overflow-wrap:anywhere}
+.acceptedShortcut{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.acceptedShortcut h3,.contactPeer h3{margin:4px 0;font-size:18px}
+.acceptedShortcut small{color:#216654}
+.contactPeer{margin:20px 0 0}
+.contactPeer p{font-size:15px;line-height:1.8}
+#app .contactPeer .primary,#app .acceptedShortcut .primary{background:#11644f;color:white}
+#app .contactPeer .primary:hover,#app .acceptedShortcut .primary:hover{background:#0a503c}
+@media(max-width:600px){.contactPeer,.acceptedShortcut{padding:16px}.contactPeer a,.acceptedShortcut a{width:100%}}
