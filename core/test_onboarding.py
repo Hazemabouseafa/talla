@@ -156,3 +156,19 @@ class PhoneSelectionTests(TestCase):
             path, dict(name="Store", phone_region="EG", phone="01012345678")
         )
         self.assertEqual(Profile.objects.get().phone, "201012345678")
+
+
+class GovernorateTests(TestCase):
+    def test_profile_choices(self):
+        from django.core.exceptions import ValidationError
+        from .governorates import GovernorateField, GOVERNORATES
+
+        self.assertEqual(len(GOVERNORATES), 27)
+        field = GovernorateField()
+        for name in GOVERNORATES:
+            self.assertEqual(field.clean(name), name)
+        self.assertEqual(field.clean("Cairo"), "القاهرة")
+        self.assertEqual(field.clean(""), "")
+        self.assertEqual(GovernorateField("مدينة نصر").clean("مدينة نصر"), "مدينة نصر")
+        with self.assertRaises(ValidationError):
+            field.clean("مدينة نصر")

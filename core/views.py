@@ -17,6 +17,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from .google import enabled, google_context, owner
+from .governorates import GovernorateField
 from .phones import PhoneField
 from .models import (
     CATEGORIES,
@@ -310,6 +311,8 @@ def editor(r, model, fields, obj=None):
         },
     )
     f = form(r.POST or None, r.FILES or None, instance=obj)
+    if model is Profile and "city" in f.fields:
+        f.fields["city"] = GovernorateField(obj.city if obj else "")
     if "phone" in f.fields:
         f.fields["phone"] = PhoneField(
             region=r.POST.get("phone_region"),
@@ -726,7 +729,6 @@ def dashboard(r, page="", pk=None):
             form.fields["photo"].label = "صورتك" if c else "لوجو البراند"
 
             if c:
-                form.fields["city"].widget.attrs.update(placeholder="مثال: الإسكندرية")
                 form.fields["price"].label = "سعر الفيديو بالجنيه (اختياري)"
         if post:
             if "favorite" in r.POST:

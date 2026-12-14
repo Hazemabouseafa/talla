@@ -112,3 +112,8 @@ dialog.dialMenu{position:fixed;inset:auto;margin:0;max-width:calc(100vw - 24px);
 .dialEmpty{padding:15px;color:#655975}
 @media(max-width:600px){dialog.dialMenu[open]{top:12px!important;height:min(410px,50dvh)}}
 .driver-active dialog.dialMenu[open] *{pointer-events:auto!important}
+select[data-governorates][hidden]{display:none!important}
+#app .inner button.cityTrigger{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:100%;gap:8px;min-height:48px;padding:10px 13px;margin:6px 0;color:#37284d;font-size:15px;font-weight:400;background:white;border:1px solid #dfd4f3;border-radius:14px;scroll-margin-top:95px}
+.cityTrigger bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cityTrigger svg{flex:none;color:#6530bd}
+#app .inner button.cityTrigger:hover{border-color:#7440de;background:#faf8ff}
