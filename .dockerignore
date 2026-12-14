@@ -7,3 +7,5 @@ private/
 .git/
 .venv/
 .ruff_cache/
+
+backups/

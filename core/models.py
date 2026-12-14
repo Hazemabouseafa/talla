@@ -82,6 +82,7 @@ class PortfolioMedia(models.Model):
 
 
 class Profile(PortfolioMedia):
+    verified = models.BooleanField(default=False)
     media_field = "photo"
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     role = models.CharField(
@@ -212,6 +213,13 @@ class Campaign(PortfolioMedia):
 
 
 class Deal(models.Model):
+    brand_done = models.BooleanField(default=False)
+    creator_done = models.BooleanField(default=False)
+
+    @property
+    def completed(self):
+        return self.brand_done and self.creator_done
+
     campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT)
     creator = models.ForeignKey(Profile, on_delete=models.PROTECT)
     status = models.IntegerField(choices=STATES, default=0)
@@ -241,6 +249,7 @@ class Deal(models.Model):
 
 
 class Clip(PortfolioMedia):
+    processed_name = models.CharField(max_length=160, blank=True)
     media_field = "video"
     creator = models.ForeignKey(Profile, on_delete=models.CASCADE)
     video = models.FileField(
@@ -256,6 +265,53 @@ def remove_deleted_media(sender, instance, using, **kwargs):
     media = getattr(instance, sender.media_field)
     if media:
         retire_media(media.name, media.storage, using)
+
+
+class Rating(models.Model):
+    deal = models.ForeignKey(Deal, on_delete=models.CASCADE)
+    author = models.ForeignKey(
+        Profile, on_delete=models.CASCADE, related_name="given_ratings"
+    )
+    recipient = models.ForeignKey(
+        Profile, on_delete=models.CASCADE, related_name="ratings"
+    )
+    stars = models.PositiveSmallIntegerField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["deal", "author"], name="one_rating_per_partner"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(stars__gte=1, stars__lte=5), name="valid_stars"
+            ),
+        ]
+
+
+class Impression(models.Model):
+    viewer = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="+")
+    creator = models.ForeignKey(
+        Profile, on_delete=models.CASCADE, related_name="impressions"
+    )
+    clip = models.ForeignKey(
+        Clip, on_delete=models.CASCADE, null=True, related_name="plays"
+    )
+    day = models.DateField(default=timezone.localdate)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["viewer", "creator", "day"],
+                condition=models.Q(clip=None),
+                name="daily_profile_view",
+            ),
+            models.UniqueConstraint(
+                fields=["viewer", "clip", "day"],
+                condition=models.Q(clip__isnull=False),
+                name="daily_video_view",
+            ),
+        ]
 
 
 class Event(models.Model):

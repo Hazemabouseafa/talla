@@ -72,6 +72,7 @@ DATABASES = {
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "assets"]
+BACKUP_ROOT = BASE_DIR / "backups"
 MEDIA_ROOT = BASE_DIR / "private" / "uploads"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 TIME_ZONE = "Africa/Cairo"

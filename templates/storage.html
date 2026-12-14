@@ -1,0 +1,9 @@
+<section class="panel form storage"><h3>مساحة قرص المرفقات</h3>
+<progress max=100 value="{{ storage.used }}"></progress><p>المستخدم {{ storage.used }}٪ · المتاح {{ storage.free|filesizeformat }} من {{ storage.total|filesizeformat }}</p>
+{% if storage.used >= 85 %}<strong>المساحة المتاحة قليلة. راجع سعة القرص والنسخ قبل رفع ملفات جديدة.</strong>{% endif %}
+{% for name,size in storage.categories %}<div class=item><b>{{ name }}</b><span>{{ size|filesizeformat }}</span></div>{% endfor %}
+<h3>معالجة الفيديو</h3><p>في الانتظار {{ storage.waiting }} · تعذّر ضغط {{ storage.video_failed }} فيديو. الملفات الأصلية بتفضل متاحة لو الضغط فشل.</p>
+<h3>النسخ الاحتياطية</h3>
+<p>{% if storage.worker %}خدمة الصيانة شغالة{% else %}في انتظار إشارة من خدمة الصيانة{% endif %}{% if storage.failed %} · فشلت آخر محاولة للنسخ. راجع سجل الخدمة.{% endif %}</p>
+<small>آخر ٣ نسخ يومية على نفس السيرفر. اسم الملف فيه تاريخ ووقت UTC.</small>
+{% for name,size in storage.copies %}<div class=item><bdi>{{ name }}</bdi><span>{{ size|filesizeformat }}</span></div>{% empty %}<p>لا توجد نسخة مكتملة حتى الآن.</p>{% endfor %}</section>

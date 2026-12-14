@@ -38,6 +38,22 @@ services:
       TALLA_SETUP_CODE: ${SERVICE_PASSWORD_64_SETUP}
     volumes:
       - receipts:/app/private
+      - backups:/app/backups:ro
+  maintenance:
+    build: .
+    command: ["python", "manage.py", "maintain"]
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
+      SECRET_KEY: ${SERVICE_PASSWORD_64_DJANGO}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+    volumes:
+      - receipts:/app/private
+      - backups:/app/backups
 volumes:
   pgdata:
+  backups:
   receipts:

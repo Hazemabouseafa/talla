@@ -1,0 +1,18 @@
+{% if c %}<div class="walkTools"><span>معاينة بياناتك المحفوظة</span><a href="/panel/profile/">تعديل البروفايل</a></div>{% endif %}
+<section class="panel form talent">
+<div class=talentIntro>{% include "avatar.html" with o=person size="portrait" %}
+<div class=talentCopy><small>{% if person.role == "creator" %}صانعة محتوى UGC{% else %}براند{% endif %}</small>
+<h3>{{ person.name }}</h3>{% include 'reputation.html' with o=person %}
+{% if person.role == "creator" %}<div class=traits><span>{{ person.get_category_display }}</span><span>{{ person.get_experience_display }}</span>{% if person.city %}<span>{{ person.city }}</span>{% endif %}</div>{% endif %}
+{% if person.bio %}<p>{{ person.bio }}</p>{% endif %}</div></div>
+{% if person.role == "creator" %}<div class=booking><div><small>أجر الفيديو</small><strong>{% if person.price %}من {{ person.price }} جنيه{% else %}حسب الاتفاق{% endif %}</strong></div>
+{% if b and not form %}<button class="btn primary" data-go="invite/{{ person.pk }}/{% if brand_walk %}?guide=brand{% endif %}">{% if brand_walk and not profile.subscribed %}فعّل الاشتراك لإرسال دعوة{% else %}دعوة للتعاون{% endif %}</button>
+<form method=post>{% csrf_token %}<button class="btn secondary" name=favorite>{% if favorite %}إزالة من المفضلات{% else %}حفظ في المفضلات{% endif %}</button></form>{% endif %}</div>
+{% if insights %}{% include "insights.html" %}{% endif %}
+<h3 class=workTitle>نماذج الشغل <small>{{ clips|length }} فيديو</small></h3>
+{% if b %}<form hidden id=playAuth>{% csrf_token %}</form>{% endif %}
+<div class=filmGrid>{% for clip in clips %}<div><video controls preload=metadata playsinline {% if b %}data-play="{{ clip.pk }}"{% endif %} src="/files/clip/{{ clip.pk }}/#t=0.1"></video>
+{% if manager %}<small>{{ clip.play_count }} مشاهدة</small><form method=post>{% csrf_token %}<button class=text name=clip value="{{ clip.pk }}">{% if clip.visible %}إخفاء{% else %}إظهار{% endif %}</button></form>{% endif %}</div>
+{% empty %}<p>لسه مفيش فيديوهات.</p>{% endfor %}</div>{% endif %}
+{% if manager %}<form method=post class=verify>{% csrf_token %}<button class="btn secondary" name=verify value="{% if person.verified %}no{% else %}yes{% endif %}">{% if person.verified %}إلغاء التوثيق{% else %}توثيق الحساب{% endif %}</button></form>{% endif %}
+</section>

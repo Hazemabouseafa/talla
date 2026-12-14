@@ -1,5 +1,6 @@
 from django.urls import include, path
 
+from .views import live_notices, record_play
 from .google import setup, sign_in
 from .readiness import health
 from .views import dashboard, home, policy, media, payment_updates, proof, review
@@ -14,6 +15,8 @@ urlpatterns = [
     path("accounts/google/login/", sign_in),
     path("accounts/", include("allauth.urls")),
     path("panel/", dashboard),
+    path("panel/live/notices/", live_notices),
+    path("panel/play/<int:pk>/", record_play),
     path("panel/payments/updates/", payment_updates),
     path("panel/<str:page>/", dashboard),
     path("panel/<str:page>/<int:pk>/", dashboard),

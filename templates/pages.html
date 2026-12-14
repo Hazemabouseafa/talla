@@ -9,14 +9,14 @@
 <button class=solid>بحث</button><a href="{{ request.path }}{% if brand_walk %}?guide=brand{% elif creator_walk %}?guide=creator{% endif %}">مسح الفلاتر</a></form>{% endif %}
 {% if page == 'people' or page == 'favorites' or page == 'brands' %}
 {% if manager %}<div class=panel>{% include 'people.html' %}</div>{% else %}
-<div class=tiles>{% for o in people %}<article class=panel>{% include 'avatar.html' with size='poster' %}<h3>{{ o.name }}</h3><p>{{ o.get_category_display }} · {{ o.city }}<br>{{ o.get_experience_display }} · {% if o.price %}من {{ o.price }} جنيه{% else %}حسب الاتفاق{% endif %}</p><button class="outline wide" data-go="person/{{ o.pk }}/{% if brand_walk %}?guide=brand{% endif %}">عرض البروفايل</button></article>{% empty %}<p>مفيش نتائج مطابقة.</p>{% endfor %}</div>{% endif %}
+<div class=tiles>{% for o in people %}<article class=panel>{% include 'avatar.html' with size='poster' %}<h3>{{ o.name }}</h3>{% include "reputation.html" %}<p>{{ o.get_category_display }} · {{ o.city }}<br>{{ o.get_experience_display }} · {% if o.price %}من {{ o.price }} جنيه{% else %}حسب الاتفاق{% endif %}</p><button class="outline wide" data-go="person/{{ o.pk }}/{% if brand_walk %}?guide=brand{% endif %}">عرض البروفايل</button></article>{% empty %}<p>مفيش نتائج مطابقة.</p>{% endfor %}</div>{% endif %}
 {% elif page == 'campaigns' %}
-<div class=tiles>{% for d in camps %}<article class=panel>{% include 'product.html' with size='poster' %}<h3>{{ d.title }}</h3><small>{{ d.brand.name }} · {{ d.get_state_display }}</small><p>{{ d.get_category_display }} · {{ d.price }} جنيه للفيديو<br>العدد المطلوب {{ d.quantity }}</p><button class="outline wide" data-go="campaign/{{ d.pk }}/{% if creator_walk %}?guide=creator{% elif brand_walk %}?guide=brand{% endif %}">تفاصيل الحملة</button>{% if not c %}<button class="text wide" data-go="edit/{{ d.pk }}/">إدارة الحملة</button>{% endif %}</article>{% empty %}<p>مفيش حملات مطابقة حاليًا.</p>{% endfor %}</div>
+<div class=tiles>{% for d in camps %}<article class=panel>{% include 'product.html' with size='poster' %}<h3>{{ d.title }}</h3><small>{{ d.brand.name }} {% include "reputation.html" with o=d.brand %} · {{ d.get_state_display }}</small><p>{{ d.get_category_display }} · {{ d.price }} جنيه للفيديو<br>العدد المطلوب {{ d.quantity }}</p><button class="outline wide" data-go="campaign/{{ d.pk }}/{% if creator_walk %}?guide=creator{% elif brand_walk %}?guide=brand{% endif %}">تفاصيل الحملة</button>{% if not c %}<button class="text wide" data-go="edit/{{ d.pk }}/">إدارة الحملة</button>{% endif %}</article>{% empty %}<p>مفيش حملات مطابقة حاليًا.</p>{% endfor %}</div>
 {% elif page == 'direct' or page == 'applications' or page == 'won' %}
 <div class="panel form">{% include 'rows.html' %}</div>
 {% elif page == 'deal' or page == 'campaign' %}
 <div class="panel form"{% if brand_follow %} data-source="{% if d.direct %}direct{% else %}campaign{% endif %}" data-state="{{ d.state }}" data-status="{{ x.status }}"{% endif %}>{% include 'product.html' with size='poster' %}<div class=bar><h3>{{ d.title }}</h3>{% if x %}<span class="tag {{ x.color }}">{{ x.label }}</span>{% endif %}</div>
-<small>{{ d.brand.name }} · {{ d.get_category_display }} · {{ d.kind }} · {{ d.city|default:'كل المحافظات' }}</small><p class=description>{{ d.description }}</p>
+<small>{{ d.brand.name }} {% if not x %}{% include "reputation.html" with o=d.brand %}{% endif %} · {{ d.get_category_display }} · {{ d.kind }} · {{ d.city|default:'كل المحافظات' }}</small><p class=description>{{ d.description }}</p>
 {% if not x.counter %}<b>{{ d.price }} جنيه للفيديو</b>{% endif %}{% if d.deadline %}<p>آخر يوم للتقديم • {{ d.deadline|date:'Y-m-d' }}</p>{% endif %}<p>التسليم • {{ d.delivery|date:'Y-m-d' }}</p>
 {% if x %}
 {% if not c %}<a class="applicantLink" href="/panel/person/{{ x.creator.pk }}/" target="_blank" rel="noopener">بروفايل {{ x.creator.name }} ↗</a>{% endif %}
@@ -26,20 +26,29 @@
 {% if 6 in opts %}<form method=post>{% csrf_token %}<label>اقتراح أجر مختلف بالجنيه<input required name=counter type=number value="{{ d.price }}" min=1></label><textarea name=note maxlength=300 placeholder="ملاحظاتك"></textarea><button name=status value=6 class="solid wide">طلب تعديل</button></form>{% endif %}
 {% if collaboration_guide %}
 <section class=contactPeer>
-<h3>التعاون مع {{ peer.name }}</h3>
+<h3>التعاون مع {{ peer.name }}</h3>{% include 'reputation.html' with o=peer %}
 {% if phone %}<p>اتفقوا على موعد التسليم وطريقة إرسال المحتوى. الرسالة مش هتتبعت إلا لما تضغط إرسال في واتساب.</p>
 <a class="btn primary" href="https://wa.me/{{ phone }}" target=_blank rel="noopener noreferrer">التواصل عبر واتساب</a>
 {% else %}<p class=noContact>التواصل على واتساب مش متاح حاليًا. ارجع للتعاون بعدين أو بلّغ الإدارة لو المشكلة مستمرة.</p>{% endif %}
+</section>
+<section id=completion>
+{% if x.completed %}
+<h3>التعاون اكتمل</h3>
+{% if my_rating %}<p>تقييمك للتجربة {{ my_rating.stars }} من ٥</p>
+{% else %}<form method=post>{% csrf_token %}<label>إيه تقييمك للتعاون مع {{ peer.name }}؟
+<select name=stars required><option value="">اختار تقييم من ٥</option>{% for i in "54321" %}<option value="{{ i }}">{{ i }} من ٥</option>{% endfor %}</select></label>
+<small>التقييم مرة واحدة وبيظهر ضمن متوسط تقييمات الحساب.</small><button class="btn primary">إرسال التقييم</button></form>{% endif %}
+{% elif confirmed %}<p>أكدت انتهاء التعاون. التقييم هيفتح لما الطرف التاني يأكد كمان.</p>
+{% else %}<h3>خلصتوا الشغل؟</h3><p>بعد تسليم المحتوى وتسوية الأجر، أكّد انتهاء التعاون. التقييم بيفتح للطرفين بعد تأكيدكم.</p>
+<form method=post>{% csrf_token %}<button class="btn secondary" name=finish value=1>تأكيد انتهاء التعاون</button></form>{% endif %}
 </section>{% endif %}
 {% elif c %}{% if mine %}<button class=outline data-go="deal/{{ mine.pk }}/{% if creator_walk %}?guide=creator{% endif %}">{{ mine.label }} ←</button>{% elif profile.state != 'active' %}<p class=applyNotice>حسابك محتاج اعتماد قبل التقديم.</p>{% elif not profile.phone %}<a class=applyNotice href="/panel/profile/#id_phone">كمّلي رقم واتساب الأول</a>{% elif d.available %}<form method=post>{% csrf_token %}<p>بالتقديم بتوافقي على مشاركة رقم واتساب مع البراند بعد القبول.</p><button class="solid wide">قدّمي على الحملة</button></form>{% else %}<p class=applyNotice>التقديم اتقفل.</p>{% endif %}
-{% else %}<button class=outline data-go="edit/{{ d.pk }}/">إدارة الحملة</button>{% if b %}<p class=campaignStatus>حالة الحملة • {{ d.get_state_display }}</p>{% endif %}<h3 id=applicants>المتقدمات</h3>{% include 'rows.html' %}{% endif %}</div>
+{% else %}<button class=outline data-go="edit/{{ d.pk }}/">إدارة الحملة</button>{% if b %}<p class=campaignStatus>حالة الحملة • {{ d.get_state_display }}</p>{% endif %}<h3 id=applicants>المتقدمات</h3>{% include 'rows.html' %}{% endif %}</div>{% if b %}{% include 'suggestions.html' %}{% endif %}
 {% elif page == 'profile' and not manager %}
 {% include 'profile_edit.html' %}
 {% elif page == 'profile' or page == 'person' %}
-<div class="panel form">{% include 'avatar.html' with o=person size='poster' %}<h3>{{ person.name }}</h3>{% if person.role == 'creator' %}<small>{{ person.city }} · {{ person.get_category_display }} · {{ person.get_experience_display }}</small>{% endif %}<p>{{ person.bio }}</p>{% if person.price %}<b>من {{ person.price }} جنيه للفيديو</b>{% endif %}
-{% if b and not form %}<button class="solid wide" data-go="invite/{{ person.pk }}/{% if brand_walk %}?guide=brand{% endif %}">{% if brand_walk and not profile.subscribed %}فعّل الاشتراك لإرسال دعوة{% else %}دعوة للتعاون{% endif %}</button><form method=post>{% csrf_token %}<button class="outline wide" name=favorite>{% if favorite %}إزالة من المفضلات{% else %}إضافة للمفضلات{% endif %}</button></form>{% endif %}
-{% if person.role == 'creator' %}<h3>نماذج الشغل</h3>{% for clip in clips %}<video controls preload=metadata playsinline src="/files/clip/{{ clip.pk }}/"></video>{% if form %}<form method=post>{% csrf_token %}<button class=text name=clip value="{{ clip.pk }}">{% if manager %}{% if clip.visible %}إخفاء{% else %}إظهار{% endif %}{% else %}حذف الفيديو{% endif %}</button></form>{% endif %}{% empty %}<small>لسه مفيش فيديوهات.</small>{% endfor %}
-{% if c and form %}<form method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٥٠ ميجا<input type=file name=video accept="video/mp4,video/webm" required></label><button class=outline name=upload>رفع الفيديو</button></form>{% endif %}{% endif %}</div>
+{% include "person.html" %}
+{% elif page == 'storage' %}{% include "storage.html" %}
 {% elif page == 'addbrand' %}
 <form method=post class="panel form">{% csrf_token %}<label>اسم البراند<input required name=name></label><label>البريد المرتبط بحساب Google<input required name=email type=email></label><button class=solid>حجز الحساب</button></form>
 {% elif page == 'plans' %}

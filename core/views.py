@@ -26,6 +26,8 @@ from .models import (
     Clip,
     Deal,
     Event,
+    Impression,
+    Rating,
     Payment,
     Profile,
     Site,
@@ -229,6 +231,96 @@ def actions(p, x):
     return []
 
 
+def with_scores(qs):
+    return qs.annotate(
+        score=models.Avg("ratings__stars"), score_count=models.Count("ratings")
+    )
+
+
+def insights(profile):
+    return profile.impressions.aggregate(
+        visits=models.Count("id", filter=Q(clip=None)),
+        plays=models.Count("id", filter=Q(clip__isnull=False)),
+    )
+
+
+def suggestions(people, campaign):
+    if not campaign:
+        return []
+    matched = (
+        people.filter(category=campaign.category, role="creator", state="active")
+        .exclude(pk__in=campaign.deal_set.values("creator_id"))
+        .filter(Q(price__lte=campaign.price) | Q(price__isnull=True))
+    )
+    if campaign.city:
+        matched = matched.annotate(
+            local=models.Case(models.When(city=campaign.city, then=1), default=0)
+        )
+    return with_scores(matched).order_by(
+        *(["-local"] if campaign.city else []),
+        models.F("price").asc(nulls_last=True),
+        "-verified",
+        "pk",
+    )[:3]
+
+
+@login_required
+@never_cache
+def live_notices(r):
+    p = get_object_or_404(Profile, user=r.user)
+    check(p.state != "blocked")
+    notices = Event.objects.filter(
+        Q(target=p) | Q(audience__in=["all", p.role]), closed=False, kind="notice"
+    )
+    after = r.GET.get("after", "")
+    check(after.isdecimal() and len(after) < 19)
+    latest = list(notices.filter(pk__gt=int(after)).values("id", "title")[:4])
+    return JsonResponse({"notices": latest})
+
+
+@login_required
+@require_POST
+def record_play(r, pk):
+    viewer = get_object_or_404(Profile, user=r.user, role="brand", state="active")
+    clip = get_object_or_404(Clip, pk=pk, visible=True, creator__state="active")
+    Impression.objects.get_or_create(
+        viewer=viewer, creator=clip.creator, clip=clip, day=timezone.localdate()
+    )
+    return JsonResponse({"ok": True})
+
+
+@transaction.atomic
+def finish_deal(r, p, pk):
+    x = get_object_or_404(Deal.objects.select_for_update(), pk=pk, status=3)
+    creator = p == x.creator
+    check(creator or p == x.campaign.brand)
+    peer = x.campaign.brand if creator else x.creator
+    if "finish" in r.POST:
+        field = "creator_done" if creator else "brand_done"
+        if not getattr(x, field):
+            setattr(x, field, True)
+            x.save(update_fields=[field])
+            event(
+                r,
+                (
+                    "اكتمل التعاون، قيّم التجربة"
+                    if x.completed
+                    else "الطرف التاني أكد انتهاء التعاون"
+                )
+                + " • "
+                + x.campaign.title,
+                peer,
+            )
+    else:
+        check(x.completed and r.POST.get("stars") in list("12345"))
+        Rating.objects.get_or_create(
+            deal=x,
+            author=p,
+            defaults={"stars": int(r.POST["stars"]), "recipient": peer},
+        )
+    return redirect(r.path + "#completion")
+
+
 @transaction.atomic
 def decide(r, p, pk, manager):
     x = get_object_or_404(Deal.objects.select_for_update(), pk=pk)
@@ -339,6 +431,10 @@ def editor(r, model, fields, obj=None, *, default_city=""):
             and f.cleaned_data["photo"].image.format not in ("PNG", "JPEG", "WEBP")
         ):
             f.add_error("photo", "اختار صورة PNG أو JPEG أو WebP.")
+        if "photo" in r.FILES and "photo" in f.cleaned_data and "photo" not in f.errors:
+            from .operations import compress_photo
+
+            f.instance.photo = compress_photo(r.FILES["photo"])
         if "video" in r.FILES and model == Clip:
             v = r.FILES["video"]
             header = v.read(16)
@@ -436,6 +532,7 @@ ADMIN = [
     ("plans", "الباقات والمدفوعات", 7),
     ("reports", "البلاغات", 8),
     ("alerts", "الإشعارات", 3),
+    ("storage", "التخزين والنسخ", 7),
     ("settings", "إعدادات الموقع", 12),
     ("google", "تسجيل Google", 6),
     ("history", "سجل النشاط", 4),
@@ -522,7 +619,9 @@ def dashboard(r, page="", pk=None):
         raise Http404
     people = Profile.objects.filter(role="creator")
     brands = Profile.objects.filter(role="brand")
-    camps = Campaign.objects.filter(direct=False).select_related("brand")
+    camps = Campaign.objects.filter(direct=False).prefetch_related(
+        models.Prefetch("brand", queryset=with_scores(Profile.objects.all()))
+    )
     deals = Deal.objects.select_related("campaign__brand", "creator")
     if c:
         deals = deals.filter(creator=p)
@@ -560,6 +659,7 @@ def dashboard(r, page="", pk=None):
         unread = latest > r.session.get("read_notice", 0)
     context.update(
         manager=manager,
+        clear_draft=r.session.pop("clear_draft", ""),
         unread=unread,
         pending_count=payments.filter(status="pending").count() if manager else 0,
         last_request=(
@@ -617,6 +717,13 @@ def dashboard(r, page="", pk=None):
 
     if not manager and not page and r.GET.get("guide") != "choose":
         context["latest_accepted"] = won.first()
+
+    if not manager:
+        context["last_notice"] = latest
+    if b and not page:
+        context["suggestions"] = suggestions(people, camps.first())
+    if c and not page:
+        context["insights"] = insights(p)
 
     def show(**kw):
         return render(r, "dashboard.html", {**context, **kw})
@@ -677,6 +784,11 @@ def dashboard(r, page="", pk=None):
             apps=apps[:3],
             camps=camps[:3],
         )
+    if page == "storage":
+        check(manager)
+        from .operations import storage_report
+
+        return show(storage=storage_report())
     if page in ("people", "favorites", "brands"):
         check(not c and (page != "brands" or manager))
         a = brands if page == "brands" else people
@@ -701,7 +813,7 @@ def dashboard(r, page="", pk=None):
                 a = a.filter(**{k: r.GET[k]})
         if r.GET.get("price", "").isdigit() and len(r.GET["price"]) < 11:
             a = a.filter(price__lte=int(r.GET["price"]))
-        return show(people=a, location=location)
+        return show(people=with_scores(a), location=location)
     if page in ("profile", "person"):
         if c and page == "person" and pk != p.pk:
             messages.info(r, "تصفح حسابات صانعات المحتوى متاح للبراندات.")
@@ -712,6 +824,19 @@ def dashboard(r, page="", pk=None):
             else get_object_or_404(Profile, pk=pk)
         )
         check(manager or o == p or (b and o.role == "creator" and o.state == "active"))
+        if b and page == "person" and not post and o != p:
+            Impression.objects.get_or_create(
+                viewer=p, creator=o, clip=None, day=timezone.localdate()
+            )
+        if manager and post and "verify" in r.POST:
+            o.verified = r.POST["verify"] == "yes"
+            o.save(update_fields=["verified"])
+            return back(
+                r,
+                r.path[7:],
+                "تم توثيق الحساب" if o.verified else "تم إلغاء التوثيق",
+                o,
+            )
         editing = manager or page == "profile"
         fields = "name phone photo bio " + (
             "city category experience price" if o.role == "creator" else ""
@@ -775,7 +900,8 @@ def dashboard(r, page="", pk=None):
                 if vf.is_valid():
                     if replacement:
                         replacement.video = vf.cleaned_data["video"]
-                        replacement.save(update_fields=["video"])
+                        replacement.processed_name = ""
+                        replacement.save(update_fields=["video", "processed_name"])
                         return back(r, "profile/#portfolio", "تم استبدال الفيديو")
                     v = vf.save(commit=False)
                     v.creator = p
@@ -791,6 +917,8 @@ def dashboard(r, page="", pk=None):
                 return redirect(r.path + "#portfolio")
             if form.is_valid():
                 form.save()
+                if not manager:
+                    r.session["clear_draft"] = r.path
                 if brand_setup:
                     r.session.pop("brand_setup", None)
                     return back(r, "?guide=choose", "تم حفظ بيانات البراند")
@@ -802,10 +930,13 @@ def dashboard(r, page="", pk=None):
                     r, r.path[7:], "تم تحديث الملف الشخصي", o if manager else None
                 )
         return show(
-            person=o,
+            person=with_scores(Profile.objects.filter(pk=o.pk)).get(),
+            insights=insights(o) if o.role == "creator" and editing else None,
             onboarding=onboarding,
             form=form,
-            clips=o.clip_set.all() if editing else o.clip_set.filter(visible=True),
+            clips=o.clip_set.annotate(play_count=models.Count("plays"))
+            if editing
+            else o.clip_set.filter(visible=True),
             favorite=b and p.favorites.filter(pk=o.pk).exists(),
         )
     if page == "addbrand":
@@ -884,6 +1015,8 @@ def dashboard(r, page="", pk=None):
                         check(p.subscribed)
                         d.state = "pending" if cfg.moderation else "published"
                 d.save()
+                if not manager:
+                    r.session["clear_draft"] = r.path
                 if o:
                     Deal.objects.create(creator=o, campaign=d)
                     return back(r, "direct/?guide=brand", "دعوة جديدة • " + d.title, o)
@@ -916,7 +1049,12 @@ def dashboard(r, page="", pk=None):
                         "تقديم جديد • " + d.title,
                         d.brand,
                     )
-        return show(d=d, mine=mine, rows=apps.filter(campaign=d))
+        return show(
+            d=d,
+            mine=mine,
+            rows=apps.filter(campaign=d),
+            suggestions=suggestions(people, d) if b else [],
+        )
     if page in ("direct", "applications", "won"):
         rows = {"direct": direct, "applications": apps, "won": won}[page]
         if q:
@@ -931,13 +1069,20 @@ def dashboard(r, page="", pk=None):
     if page == "deal":
         x = get_object_or_404(deals, pk=pk)
         if post:
+            if "finish" in r.POST or "stars" in r.POST:
+                check(not manager)
+                return finish_deal(r, p, x.pk)
             return decide(r, p, pk, manager)
         peer = x.campaign.brand if c else x.creator
         opts = ([4, 5] if x.status not in [4, 5] else []) if manager else actions(p, x)
         return show(
             d=x.campaign,
             x=x,
-            peer=peer,
+            peer=with_scores(Profile.objects.filter(pk=peer.pk)).get(),
+            confirmed=x.creator_done if c else x.brand_done,
+            my_rating=Rating.objects.filter(author=p, deal=x).first()
+            if not manager and x.completed
+            else None,
             collaboration_guide=not manager and x.status == 3,
             opts=opts,
             phone=peer.phone
