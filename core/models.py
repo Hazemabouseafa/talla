@@ -6,7 +6,9 @@ from django.core.validators import (
     MinValueValidator,
     RegexValidator,
 )
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 CATEGORIES = [
@@ -36,7 +38,51 @@ def upload(instance, name):
     return "portfolio/" + uuid4().hex + "." + name.rsplit(".", 1)[-1].lower()
 
 
-class Profile(models.Model):
+def retire_media(name, storage, using):
+    """Only retire portfolio files after the database change is durable."""
+    if not name or not name.startswith("portfolio/"):
+        return
+
+    def remove_unused():
+        for model in (Profile, Campaign, Clip):
+            if model.objects.using(using).filter(**{model.media_field: name}).exists():
+                return
+        storage.delete(name)
+
+    transaction.on_commit(remove_unused, using=using, robust=True)
+
+
+class PortfolioMedia(models.Model):
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        field = self.media_field
+        fields = kwargs.get("update_fields")
+        if self._state.adding or (fields is not None and field not in fields):
+            return super().save(*args, **kwargs)
+        using = kwargs.get("using") or self._state.db or "default"
+        with transaction.atomic(using=using):
+            previous = (
+                type(self)
+                .objects.using(using)
+                .select_for_update()
+                .values_list(field, flat=True)
+                .get(pk=self.pk)
+            )
+            media = getattr(self, field)
+            # Do not restore a stale file when saving unrelated changes.
+            if media._committed and media.name != previous:
+                setattr(self, field, previous)
+            result = super().save(*args, **kwargs)
+            current = getattr(self, field)
+            if previous and previous != current.name:
+                retire_media(previous, current.storage, using)
+            return result
+
+
+class Profile(PortfolioMedia):
+    media_field = "photo"
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     role = models.CharField(
         max_length=8, choices=[("creator", "صانعة محتوى"), ("brand", "براند")]
@@ -125,7 +171,8 @@ class Site(models.Model):
     annual = positive(default=999)
 
 
-class Campaign(models.Model):
+class Campaign(PortfolioMedia):
+    media_field = "photo"
     brand = models.ForeignKey(Profile, on_delete=models.PROTECT)
     title = models.CharField(max_length=90)
     description = models.TextField(max_length=2500)
@@ -193,12 +240,22 @@ class Deal(models.Model):
         return ["wait", "", "", "ok", "no", "no", "wait"][self.status]
 
 
-class Clip(models.Model):
+class Clip(PortfolioMedia):
+    media_field = "video"
     creator = models.ForeignKey(Profile, on_delete=models.CASCADE)
     video = models.FileField(
         upload_to=upload, validators=[FileExtensionValidator(["mp4", "webm"])]
     )
     visible = models.BooleanField(default=True)
+
+
+@receiver(post_delete, sender=Profile)
+@receiver(post_delete, sender=Campaign)
+@receiver(post_delete, sender=Clip)
+def remove_deleted_media(sender, instance, using, **kwargs):
+    media = getattr(instance, sender.media_field)
+    if media:
+        retire_media(media.name, media.storage, using)
 
 
 class Event(models.Model):

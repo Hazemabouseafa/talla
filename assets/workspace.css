@@ -117,3 +117,11 @@ select[data-governorates][hidden]{display:none!important}
 .cityTrigger bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cityTrigger svg{flex:none;color:#6530bd}
 #app .inner button.cityTrigger:hover{border-color:#7440de;background:#faf8ff}
+#app .tools button.cityTrigger{flex:1 1 166px;width:auto;min-width:150px;margin:0}
+.sample{margin-top:24px;padding-top:18px;border-top:1px solid #e9e2f6;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px}
+.sample video,.sample:has(details[open]) details{grid-column:1/-1}
+.sample summary{cursor:pointer;display:inline-block;padding:10px 16px;border-radius:12px;background:#f2ebff;color:#5123ad;font-size:14px;font-weight:600}
+.sample details[open] form{padding:14px;background:#faf8ff;border-radius:12px;margin-top:10px}
+.sample .text{color:#962540}
+.sample details,.sample form{min-width:0}
+@media(max-width:440px){.sample{grid-template-columns:minmax(0,1fr)}}

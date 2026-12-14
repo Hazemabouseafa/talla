@@ -3,7 +3,7 @@
 {% if page == 'people' or page == 'favorites' or page == 'campaigns' %}
 <select name=category aria-label="التخصص"><option value="">كل التخصصات</option>{% for n,cat in cats %}<option value="{{ n }}" {% if request.GET.category == n|stringformat:'s' %}selected{% endif %}>{{ cat }}</option>{% endfor %}</select>
 {% if page != 'campaigns' %}<select name=experience aria-label="الخبرة"><option value="">مستوى الخبرة</option><option value=new {% if request.GET.experience == 'new' %}selected{% endif %}>موهبة جديدة</option><option value=mid {% if request.GET.experience == 'mid' %}selected{% endif %}>خبرة متوسطة</option><option value=pro {% if request.GET.experience == 'pro' %}selected{% endif %}>محترفة</option></select>
-<input type=number min=0 name=price value="{{ request.GET.price }}" placeholder="أقصى سعر بالجنيه"><input name=city placeholder="المحافظة" value="{{ request.GET.city }}">{% endif %}
+<input type=number min=0 name=price value="{{ request.GET.price }}" placeholder="أقصى سعر بالجنيه">{{ location.city }}{% endif %}
 {% elif page == 'direct' or page == 'applications' or page == 'won' and manager %}
 <select name=status aria-label="الحالة"><option value="">كل الحالات</option>{% for n,t in states %}<option value="{{ n }}" {% if request.GET.status == n|stringformat:'s' %}selected{% endif %}>{% if not n and page == 'direct' %}في الانتظار{% else %}{{ t }}{% endif %}</option>{% endfor %}</select>{% endif %}
 <button class=solid>بحث</button><a href="{{ request.path }}{% if brand_walk %}?guide=brand{% elif creator_walk %}?guide=creator{% endif %}">مسح الفلاتر</a></form>{% endif %}

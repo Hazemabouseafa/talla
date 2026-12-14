@@ -41,11 +41,11 @@
     const input=popup.querySelector('input'), list=popup.querySelector('.dialResults');
     if(cities){
       popup.setAttribute('aria-label','اختيار المحافظة');
-      popup.querySelector('strong').textContent='اختاري المحافظة';
-      input.placeholder='ابحثي باسم المحافظة';
+      popup.querySelector('strong').textContent='اختيار المحافظة';
+      input.placeholder='بحث باسم المحافظة';
       input.setAttribute('aria-label',input.placeholder);
       list.setAttribute('aria-label','محافظات مصر');
-      popup.querySelector('.dialEmpty').textContent='مفيش محافظة بالاسم ده. جرّبي كتابة جزء من الاسم.';
+      popup.querySelector('.dialEmpty').textContent='مفيش محافظة مطابقة. ممكن البحث بجزء من الاسم.';
     }
     list.id=popup.id+'_choices';
     input.setAttribute('aria-controls',list.id);

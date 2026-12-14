@@ -17,7 +17,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from .google import enabled, google_context, owner
-from .governorates import GovernorateField
+from .governorates import GOVERNORATES, GovernorateField, GovernorateFilter
 from .phones import PhoneField
 from .models import (
     CATEGORIES,
@@ -300,7 +300,7 @@ LABELS = dict(
 )
 
 
-def editor(r, model, fields, obj=None):
+def editor(r, model, fields, obj=None, *, default_city=""):
     form = modelform_factory(
         model,
         fields=fields.split(),
@@ -313,6 +313,10 @@ def editor(r, model, fields, obj=None):
     f = form(r.POST or None, r.FILES or None, instance=obj)
     if model is Profile and "city" in f.fields:
         f.fields["city"] = GovernorateField(obj.city if obj else "")
+    if model is Campaign and "city" in f.fields:
+        f.fields["city"] = GovernorateField(
+            obj.city if obj else default_city, empty="كل المحافظات"
+        )
     if "phone" in f.fields:
         f.fields["phone"] = PhoneField(
             region=r.POST.get("phone_region"),
@@ -320,6 +324,8 @@ def editor(r, model, fields, obj=None):
             required=obj is None or not admin(r.user),
         )
     if "photo" in f.fields:
+        if obj and obj.photo:
+            f.fields["photo"].help_text = "اختيار صورة جديدة هيستبدل القديمة بعد الحفظ."
         f.fields["photo"].widget = forms.FileInput(
             attrs={"accept": "image/png,image/jpeg,image/webp"}
         )
@@ -679,14 +685,23 @@ def dashboard(r, page="", pk=None):
             a = a.filter(pk__in=p.favorites.all())
         if q:
             a = a.filter(Q(name__icontains=q) | Q(city__icontains=q))
-        if r.GET.get("city"):
+        location = GovernorateFilter(r.GET)
+        if location.is_valid() and location.cleaned_data["city"]:
+            city = location.cleaned_data["city"]
+            match = Q(city__icontains=city)
+            for alias in GOVERNORATES[city].split("|"):
+                match |= Q(city__iexact=alias)
+            match |= Q(city__iexact=city.replace("إ", "ا").replace("أ", "ا"))
+            a = a.filter(match)
+        elif r.GET.get("city"):
+            # Keep previously bookmarked free-text filters working.
             a = a.filter(city__icontains=r.GET["city"])
         for k in ("category", "experience", "state"):
             if r.GET.get(k) and (k != "category" or r.GET[k].isdigit()):
                 a = a.filter(**{k: r.GET[k]})
         if r.GET.get("price", "").isdigit() and len(r.GET["price"]) < 11:
             a = a.filter(price__lte=int(r.GET["price"]))
-        return show(people=a)
+        return show(people=a, location=location)
     if page in ("profile", "person"):
         if c and page == "person" and pk != p.pk:
             messages.info(r, "تصفح حسابات صانعات المحتوى متاح للبراندات.")
@@ -744,15 +759,24 @@ def dashboard(r, page="", pk=None):
                 v = get_object_or_404(Clip, pk=r.POST["clip"], creator=o)
                 if manager:
                     v.visible = not v.visible
-                    v.save()
+                    v.save(update_fields=["visible"])
                 else:
-                    v.video.delete(save=False)
                     v.delete()
                 return back(r, r.path[7:], "تم تحديث البورتفوليو")
-            if "upload" in r.POST:
+            if "upload" in r.POST or "replace_clip" in r.POST:
                 check(c and o == p)
+                replacement = None
+                if "replace_clip" in r.POST:
+                    clip_id = r.POST["replace_clip"]
+                    if not clip_id.isdecimal():
+                        raise Http404
+                    replacement = get_object_or_404(Clip, pk=clip_id, creator=p)
                 vf = editor(r, Clip, "video")
                 if vf.is_valid():
+                    if replacement:
+                        replacement.video = vf.cleaned_data["video"]
+                        replacement.save(update_fields=["video"])
+                        return back(r, "profile/#portfolio", "تم استبدال الفيديو")
                     v = vf.save(commit=False)
                     v.creator = p
                     v.save()
@@ -761,8 +785,10 @@ def dashboard(r, page="", pk=None):
                     return back(r, "profile/", "تم رفع الفيديو")
                 if onboarding:
                     r.session["creator_guide"] = "video"
-                messages.error(r, str(vf.errors.as_text()))
-                return redirect(r.path)
+                messages.error(
+                    r, " ".join(vf.errors.get("video", [])) or "راجع ملف الفيديو."
+                )
+                return redirect(r.path + "#portfolio")
             if form.is_valid():
                 form.save()
                 if brand_setup:
@@ -832,7 +858,7 @@ def dashboard(r, page="", pk=None):
             fields += " quantity deadline"
         if manager:
             fields += " state"
-        form = editor(r, Campaign, fields, obj)
+        form = editor(r, Campaign, fields, obj, default_city=o.city if o else "")
         if o and not post:
             form.initial.update(category=o.category, price=o.price, city=o.city)
         if (

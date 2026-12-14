@@ -35,8 +35,8 @@ GOVERNORATES = {
 
 
 class GovernorateField(forms.ChoiceField):
-    def __init__(self, saved=""):
-        choices = [("", "اختاري المحافظة"), *((name, name) for name in GOVERNORATES)]
+    def __init__(self, saved="", empty="اختاري المحافظة"):
+        choices = [("", empty), *((name, name) for name in GOVERNORATES)]
         if saved and saved not in GOVERNORATES:
             choices.append((saved, saved + " (القيمة المحفوظة)"))
         super().__init__(
@@ -45,7 +45,8 @@ class GovernorateField(forms.ChoiceField):
             choices=choices,
             widget=forms.Select(
                 attrs={
-                    "data-governorates": json.dumps(GOVERNORATES, ensure_ascii=False)
+                    "aria-label": "المحافظة",
+                    "data-governorates": json.dumps(GOVERNORATES, ensure_ascii=False),
                 }
             ),
             error_messages={"invalid_choice": "اختاري محافظة من القائمة."},
@@ -58,3 +59,7 @@ class GovernorateField(forms.ChoiceField):
                 if value.casefold() in aliases.casefold().split("|"):
                     return name
         return value
+
+
+class GovernorateFilter(forms.Form):
+    city = GovernorateField(empty="كل المحافظات")
