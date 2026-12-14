@@ -72,3 +72,9 @@
 .brandChoice article a{margin-top:auto}
 .walkTools{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;color:#5322a2}
 @media(max-width:740px){.brandChoice .routes{grid-template-columns:1fr;gap:14px}.brandChoice article a{width:100%}}
+.payChange{padding:15px 18px;margin:18px 0;background:#f5f1ff;color:#43277b;border-radius:15px;line-height:1.9;overflow-wrap:anywhere}
+.payChange small{display:block;color:#862343;margin-top:8px}
+.applicantLink{display:inline-block;color:#5424b4;padding:9px 0;text-decoration:underline;text-underline-offset:4px}
+#app .dealActions{flex-wrap:wrap;margin-block:16px}
+#app .dealActions [value="4"]{color:#982141;border-color:#e5a9bc}
+.accountList{max-height:calc(100dvh - 96px);overflow:auto}

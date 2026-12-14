@@ -18,8 +18,42 @@
     function tip(element, title, description) {
       if (document.querySelector(element)) tips.push({element, popover:{title, description}});
     }
-    const creatorRoute = ['choose','campaigns','campaign','direct','applications','deal'].includes(route);
-    if (route === 'choose') {
+    const follow = document.querySelector('[data-follow]');
+    const creatorRoute = !follow && ['choose','campaigns','campaign','direct','applications','deal'].includes(route);
+    const detail = document.querySelector('[data-source]');
+    if (follow && route === 'campaigns') {
+      tip('form.tools','دور على حملتك','ابحث باسم الحملة أو اختار التخصص وراجع حالة النشر على بطاقة الحملة.');
+      tip('.tiles article button.outline','شوف المتقدمات','افتح تفاصيل الحملة علشان تشوف المتقدمات للحملة دي بس. إدارة الحملة مخصّصة لتعديل بياناتها.');
+      tip('.tiles > p','مفيش نتائج','جرّب مسح الفلاتر أو ابدأ حملة جديدة.');
+    } else if (follow && route === 'campaign') {
+      tip('.campaignStatus','تابع حالة النشر',detail.dataset.state === 'pending'
+        ? 'الحملة في انتظار مراجعة الإدارة. بعد النشر تقدر ترجع لها من حملاتي ثم تفاصيل الحملة.'
+        : 'من «حملاتي» افتح تفاصيل أي حملة علشان تراجع حالتها والمتقدمات ليها.');
+      tip('#applicants','هنا المتقدمات لحملتك','افتح طلب كل صانعة محتوى من اسمها. ومن «طلبات التقديم» تقدر تراجع كل حملاتك مع بعض.');
+      tip('.item[data-response]','راجع كل طلب','افتح البروفايل وقارن نماذج الشغل، وبعدها اختار قائمة مختصرة أو قبول أو رفض.');
+      tip('.noRequests','لسه مفيش متقدمات','لما توصلك طلبات هتظهر هنا بأسماء صانعات المحتوى وحالة كل طلب.');
+    } else if (follow && route === 'applications') {
+      tip('form.tools','رتّب طلبات التقديم','ابحث باسم الحملة أو صانعة المحتوى. اختار «قائمة مختصرة» واضغط بحث علشان تقارن المرشحات اللي اخترتهم.');
+      tip('.item[data-response]','افتح طلب التقديم','اضغط على الاسم لمراجعة البروفايل والرد على الطلب. الحالة جنب الاسم بتوضح آخر قرار.');
+      tip('.noRequests','مفيش طلبات مطابقة','امسح الفلاتر أو ارجع بعد وصول تقديمات جديدة.');
+    } else if (follow && route === 'direct') {
+      tip('form.tools','تابع الدعوات المرسلة','ابحث عن الدعوة بالاسم. علشان تشوف طلبات تغيير الأجر اختار «تعديل مقترح» واضغط بحث.');
+      tip('.item[data-response]','افتح تفاصيل الدعوة','اضغط على اسم صانعة المحتوى علشان تراجع ردها. «في الانتظار» معناها إنك لسه مستني الرد.');
+      tip('.item[data-response="6"] .tag','عندك عرض جديد','افتح الدعوة وقارن المبلغين قبل ما توافق على الأجر الجديد أو تنهي الدعوة.');
+      tip('.noRequests','مفيش دعوات مطابقة','امسح الفلاتر أو ابعت دعوة من بروفايل صانعة المحتوى.');
+    } else if (follow && route === 'deal') {
+      const direct = detail.dataset.source === 'direct';
+      const counter = direct && detail.dataset.status === '6';
+      tip('.applicantLink',direct?'راجع صاحبة الدعوة':'قارن نماذج الشغل','افتح البروفايل في تبويب جديد وراجع الفيديوهات والتخصص والخبرة. ارجع هنا علشان تسجّل قرارك.');
+      tip('.dealActions [value="1"]','ابدأ المراجعة','اختار مراجعة لتسجيل إنك بتراجع الطلب من غير قبول نهائي.');
+      tip('.dealActions [value="2"]','اعمل قائمة مختصرة','ضيف المرشحة للقائمة، وارجع من طلبات التقديم وفلتر بالقائمة المختصرة قبل اختيار الأنسب.');
+      if (counter) tip('.payChange','راجع تعديل الأجر','قارن أجر الفيديو الأصلي بالمبلغ المقترح واقرأ ملاحظات صانعة المحتوى.');
+      tip('.dealActions [value="3"]',counter?'وافق على الأجر الجديد':'اقبل المتقدّمة',counter?'القبول بيعتمد المبلغ المقترح وبيفتح التواصل على واتساب.':'القبول بيحجز مكان في الحملة وبيفتح التواصل على واتساب للطرفين.');
+      tip('.dealActions [value="4"]',counter?'رفض وإنهاء الدعوة':'رفض الطلب',counter?'الرفض بينهي الدعوة بالكامل. لو محتاج تفكّر، سيبها من غير رد دلوقتي.':'الرفض بينهي الطلب. لو لسه بتقارن بين المتقدمات، سيب الطلب مفتوح.');
+      tip('.dealActions [value="5"]','في انتظار الرد','لو احتجت تسحب الدعوة قبل الرد استخدم إلغاء. لو طلبت تعديل هتلاقي الأجر المقترح هنا.');
+      tip('a[href^="https://wa.me/"]','التعاون اتقبل','اتفقوا على باقي تفاصيل التنفيذ عبر واتساب.');
+      if (['4','5'].includes(detail.dataset.status)) tip('.panel.form .tag','انتهى الطلب','الحالة موضحة هنا ومفيش رد تاني مطلوب.');
+    } else if (route === 'choose') {
       tip('#findCampaign','إنتِ اللي بتقدّمي','اختاري حملة مناسبة وقدّمي عليها. هتلاقي رد البراند في «تقديماتي».');
       tip('#findInvite','أو البراند بيختارك','الدعوات بتوصلك في «الدعوات الواردة». افتحي كل دعوة علشان تقبلي أو ترفضي أو تقترحي أجر مختلف.');
     } else if (route === 'campaigns') {
@@ -70,12 +104,21 @@
         'بعد ما تكمّل البيانات اضغط نشر الحملة أو احفظ مسودة. تابع حالة النشر من حملاتي وراجع المتقدمات من طلبات التقديم.');
     }
     if (tips.length) {
-      const tour=window.driver.js.driver({steps:tips,disableActiveInteraction:creatorRoute, showProgress:true, progressText:'{{current}} من {{total}}',
+      const tour=window.driver.js.driver({steps:tips,disableActiveInteraction:creatorRoute || !!follow, showProgress:true, progressText:'{{current}} من {{total}}',
         nextBtnText:'التالي',prevBtnText:'السابق',doneBtnText:'تمام',popoverClass:'tallaGuide',
         animate:!matchMedia('(prefers-reduced-motion: reduce)').matches,
         onPopoverRender: pop=>{pop.closeButton.textContent='تخطي';pop.closeButton.setAttribute('aria-label','تخطي الجولة')}});
       document.querySelector('#explain').onclick=()=>tour.drive();
-      if (!document.querySelector('.errorlist') && !location.search.includes('&') && !performance.getEntriesByType('navigation').some(e=>e.type==='back_forward')) tour.drive();
+      const key = follow && 'talla:review:1:' + follow.dataset.follow + ':' + route + ':' + (detail?.dataset.source || '') + ':' +
+        (detail?.dataset.status || (document.querySelector('.item[data-response]') ? 'items' : 'empty'));
+      let auto = !follow || follow.dataset.auto === '1';
+      if (follow) {
+        try { auto ||= !localStorage.getItem(key); } catch {}
+      }
+      if (auto && !document.querySelector('.errorlist') && !location.search.includes('&') && !performance.getEntriesByType('navigation').some(e=>e.type==='back_forward')) {
+        if (follow) { try {localStorage.setItem(key,'seen')} catch {} }
+        tour.drive();
+      }
     }
     return;
   }

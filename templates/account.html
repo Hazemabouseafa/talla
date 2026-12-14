@@ -8,7 +8,9 @@
     <a href="/panel/">لوحة التحكم</a>
     {% if not manager and not public %}
     <a href="/panel/profile/">تعديل الملف الشخصي</a>
-    {% if b %}<a href="/panel/?guide=choose">إزاي أبدأ تعاون؟</a>{% endif %}
+    {% if b %}<a href="/panel/?guide=choose">إزاي أبدأ تعاون؟</a>
+    <a href="/panel/applications/?guide=brand">دليل مراجعة المتقدمات</a>
+    <a href="/panel/direct/?guide=brand">دليل الدعوات المرسلة</a>{% endif %}
     {% if c %}<a href="/panel/?guide=choose">دليل الحملات والدعوات</a><a href="/panel/profile/#portfolio">نماذج شغلي</a>{% endif %}
     <a href="/panel/?tour=1" data-replay>جولة تعريفية</a>
     {% endif %}

@@ -1,5 +1,5 @@
 <!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="/static/talla.svg"><title>{{ title }} | طلّة</title><link rel=stylesheet href="/static/site.css"><link rel=stylesheet href="/static/panel.css"><script src="/static/ui.js" defer></script>
-{% if not manager and not page or page == 'profile' or brand_walk or creator_walk or creator_choice %}<link rel=stylesheet href="/static/vendor/driver.css"><script defer src="/static/vendor/driver.js.iife.js"></script>{% endif %}
+{% if not manager and not page or page == 'profile' or brand_follow or brand_walk or creator_walk or creator_choice %}<link rel=stylesheet href="/static/vendor/driver.css"><script defer src="/static/vendor/driver.js.iife.js"></script>{% endif %}
 <link rel=stylesheet href="/static/vendor/buttons.css"><link rel=stylesheet href="/static/workspace.css"><script defer src="/static/workspace.js"></script>
 <body><div id=app><div class="shell {% if manager %}adm{% endif %}"><aside><div class=bar><button class=logo onclick="location.href='/'">طلّة</button><button class=mobile onclick="toggleNav()">✕</button></div>
 {% for key,label,num in nav %}{% if forloop.first %}<small>{% if manager %}إدارة المنصة{% else %}مساحة العمل{% endif %}</small>{% elif key == 'profile' or manager and key == 'plans' %}<small>{% if manager %}التشغيل والإعدادات{% else %}الحساب{% endif %}</small>{% endif %}
@@ -9,7 +9,7 @@
 {% include 'account.html' %}</div></div>
 <div class=inner>{% if manager %}<div hidden class="update" role=status data-last="{{ last_request }}" data-count="{{ pending_count }}" id=paymentUpdate><span></span><a href="/panel/plans/?filter=pending">مراجعة الطلبات ←</a></div>{% endif %}{% for message in messages %}<div role=status class="panel space">{{ message }}</div>{% endfor %}
 {% if creator_choice %}<div class=walkTools data-guide-page="choose"><strong>دليل صانعة المحتوى</strong><button type=button class="btn guide" id=explain>إعادة الشرح</button></div>
-{% elif brand_walk or creator_walk %}<div class=walkTools data-guide-page="{{ page }}"><a href="/panel/?guide=choose">طرق التعاون</a><button type=button class="btn guide" id=explain>اشرحلي الخطوات</button></div>{% endif %}
+{% elif brand_follow or brand_walk or creator_walk %}<div class=walkTools data-guide-page="{{ page }}"{% if brand_follow %} data-follow="{{ profile.pk }}" data-auto="{{ brand_walk|yesno:'1,0' }}"{% endif %}><a href="/panel/?guide=choose">طرق التعاون</a><button type=button class="btn guide" id=explain>اشرحلي الخطوات</button></div>{% endif %}
 {% if page %}<div class=bar><h2>{{ title }}</h2>
 {% if page == 'campaigns' and b %}<button class=solid data-go="new/">+ حملة جديدة</button>{% elif page == 'brands' %}<button class=solid data-go="addbrand/">+ براند جديد</button>{% else %}<button class=text onclick="history.back()">رجوع</button>{% endif %}</div>
 {% include 'pages.html' %}{% elif creator_choice %}{% include 'creator_choice.html' %}{% elif brand_choice %}{% include 'brand_choice.html' %}{% else %}{% if not manager %}{% include 'start.html' %}{% endif %}{% include 'overview.html' %}{% endif %}

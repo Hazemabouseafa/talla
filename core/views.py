@@ -260,6 +260,8 @@ def decide(r, p, pk, manager):
         + (
             "?guide=creator"
             if p == x.creator and r.GET.get("guide") == "creator"
+            else "?guide=brand"
+            if p == d.brand and r.GET.get("guide") == "brand"
             else ""
         ),
         msg,
@@ -618,10 +620,17 @@ def dashboard(r, page="", pk=None):
         )
     if b:
         context["brand_choice"] = not page and r.GET.get("guide") == "choose"
-        context["brand_walk"] = (
-            page in ("people", "person", "new", "invite", "plans")
-            and r.GET.get("guide") == "brand"
+        context["brand_follow"] = page in (
+            "campaigns",
+            "campaign",
+            "direct",
+            "applications",
+            "deal",
         )
+        context["brand_walk"] = (
+            context["brand_follow"]
+            or page in ("people", "person", "new", "invite", "plans")
+        ) and r.GET.get("guide") == "brand"
 
     def show(**kw):
         return render(r, "dashboard.html", {**context, **kw})
@@ -872,10 +881,12 @@ def dashboard(r, page="", pk=None):
                 d.save()
                 if o:
                     Deal.objects.create(creator=o, campaign=d)
-                    return back(r, "direct/", "دعوة جديدة • " + d.title, o)
+                    return back(r, "direct/?guide=brand", "دعوة جديدة • " + d.title, o)
                 return back(
                     r,
-                    "campaigns/",
+                    f"campaign/{d.pk}/?guide=brand"
+                    if b and page == "new" and d.state != "draft"
+                    else "campaigns/",
                     d.title + " • " + d.get_state_display(),
                     d.brand if manager else None,
                 )
