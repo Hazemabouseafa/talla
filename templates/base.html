@@ -1,13 +1,20 @@
-<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="/static/talla.svg"><title>طلّة | talla.cc</title><link rel=stylesheet href="/static/site.css"><body>
+<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="/static/talla.svg"><title>طلّة | talla.cc</title><link rel=stylesheet href="/static/site.css"><link rel=stylesheet href="/static/extras.css"><body>
 <header class=wrap><a href="/" class=logo>طلّة</a><nav><button onclick="location.href='/'">الرئيسية</button><button onclick="discover('people')">صانعات المحتوى</button><button onclick="discover('campaigns')">الحملات</button><button onclick="location.href='/#how'">إزاي بتشتغل؟</button></nav>
 <div>
 {% if user.is_authenticated %}<button class=solid onclick="location.href='/panel/'">حسابي</button><form style="display:inline" method=post action="/accounts/logout/">{% csrf_token %}<button>خروج</button></form>
-{% elif google_ready %}<form id=signin method=post action="/accounts/google/login/">{% csrf_token %}<button class=solid>الدخول بحساب Google</button></form>{% else %}<small>الدخول غير مفعّل حاليًا</small>{% endif %}</div></header>
+{% elif google_ready %}<form id=signin method=post action="/accounts/google/login/">{% csrf_token %}<button class=solid type=button onclick="chooseAccount()">الدخول بحساب Google</button>
+<dialog id=accountChoice aria-labelledby=choiceTitle><button type=button class=closeChoice aria-label="إغلاق" onclick="this.closest('dialog').close()">×</button>
+<h2 id=choiceTitle>هتسجّل في طلّة إزاي؟</h2>
+<button class=solid name=role value=brand>أنا براند</button>
+<button class=outline name=role value=creator>أنا صانعة محتوى</button>
+<button>عندي حساب بالفعل</button>
+<small>هنكمّل التسجيل بحساب Google</small></dialog></form>{% else %}<small>الدخول غير مفعّل حاليًا</small>{% endif %}</div></header>
 
-{% for message in messages %}<div class=sheet>{{ message }}</div>{% endfor %}{% block body %}{% endblock %}<script>
+{% for message in messages %}<div class=sheet>{{ message }}</div>{% endfor %}{% block body %}{% endblock %}<footer class=wrap><b dir=ltr>talla.cc</b><a href="/panel/campaigns/">الحملات المفتوحة</a><a href="/panel/people/">اكتشف المواهب</a><a href="/privacy/">سياسة الخصوصية</a><a href="/terms/">شروط الاستخدام</a><a href="/cookies/">ملفات الارتباط</a></footer><script>
+function chooseAccount(){document.getElementById('accountChoice')?.showModal()}
 function discover(dest){
 {% if user.is_authenticated %}location.href='/panel/'+dest+'/'
-{% else %}document.getElementById('signin')?.requestSubmit(){% endif %}
+{% else %}chooseAccount(){% endif %}
 }
-document.querySelectorAll('footer a').forEach(e=>e.onclick=ev=>{ev.preventDefault();discover(e.href.includes('people')?'people':'campaigns')})
+document.querySelectorAll('footer a[href^="/panel/"]').forEach(e=>e.onclick=ev=>{ev.preventDefault();discover(e.href.includes('people')?'people':'campaigns')})
 </script></body></html>

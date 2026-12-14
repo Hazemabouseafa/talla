@@ -2,10 +2,13 @@ from django.urls import include, path
 
 from .google import setup, sign_in
 from .readiness import health
-from .views import dashboard, home, media, payment_updates, proof, review
+from .views import dashboard, home, policy, media, payment_updates, proof, review
 
 urlpatterns = [
     path("", home),
+    path("privacy/", policy, {"page": "privacy"}),
+    path("terms/", policy, {"page": "terms"}),
+    path("cookies/", policy, {"page": "cookies"}),
     path("health/", health),
     path("setup/google/", setup),
     path("accounts/google/login/", sign_in),

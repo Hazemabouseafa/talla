@@ -195,6 +195,10 @@ def ctx(r):
     return dict(site=site(), google_ready=enabled())
 
 
+def policy(r, page):
+    return render(r, "policy.html", dict(ctx(r), page=page))
+
+
 def home(r):
     return render(r, "home.html", ctx(r))
 
@@ -449,6 +453,8 @@ def dashboard(r, page="", pk=None):
         ):
             return render(r, "panel.html", dict(ctx(r), locked="التسجيل مغلق مؤقتًا"))
         form = editor(r, Profile, "name role phone")
+        form.fields["role"].label = "هتسجّل كبراند ولا صانعة محتوى؟"
+        form.fields["role"].required = True
         if not post:
             form.initial["name"] = r.user.get_full_name()
             desired = r.session.get("requested_role")

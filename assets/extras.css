@@ -1,0 +1,16 @@
+footer.wrap{flex-wrap:wrap;row-gap:16px}
+#accountChoice{width:min(390px,92vw);padding:26px;border:none;border-radius:26px;color:#291848;text-align:center;font:inherit}
+#accountChoice::backdrop{background:#23143c80}
+#accountChoice button:not(.closeChoice){display:block;width:100%;margin:12px 0}
+#accountChoice .closeChoice{display:block;margin-inline-start:auto;padding:4px 10px;font-size:22px}
+main.legal{display:block;max-width:760px;margin:48px auto 80px;line-height:1.95;min-height:55vh}
+.legal h1{font-size:clamp(28px,5vw,44px);line-height:1.4;margin:24px 0}
+.legal h2{font-size:21px;margin:28px 0 6px}
+.legal p{font-size:17px;margin:8px 0}
+.legal a,.sheet p a{text-decoration:underline;color:#663ac4}
+@media(prefers-reduced-motion:no-preference){
+@keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#how .rise{animation:riseIn .48s ease-out backwards}
+#how .tile:nth-child(2){animation-delay:75ms}
+#how .tile:nth-child(3){animation-delay:150ms}
+}
