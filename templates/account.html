@@ -9,7 +9,7 @@
     {% if not manager and not public %}
     <a href="/panel/profile/">تعديل الملف الشخصي</a>
     {% if b %}<a href="/panel/?guide=choose">إزاي أبدأ تعاون؟</a>{% endif %}
-    {% if c %}<a href="/panel/profile/#portfolio">نماذج شغلي</a>{% endif %}
+    {% if c %}<a href="/panel/?guide=choose">دليل الحملات والدعوات</a><a href="/panel/profile/#portfolio">نماذج شغلي</a>{% endif %}
     <a href="/panel/?tour=1" data-replay>جولة تعريفية</a>
     {% endif %}
     <form method=post action="/accounts/logout/">{% csrf_token %}<button>تسجيل الخروج</button></form>

@@ -39,7 +39,7 @@ class OnboardingTests(TestCase):
             self.client.get("/panel/?guide=choose"), "/panel/new/?guide=brand"
         )
         self.assertContains(
-            self.client.get("/panel/new/?guide=brand"), 'data-brand-page="new"'
+            self.client.get("/panel/new/?guide=brand"), 'data-guide-page="new"'
         )
 
     def test_creator_guide_resumes_after_save(self):
@@ -61,3 +61,13 @@ class OnboardingTests(TestCase):
         saved = self.client.post(path, fields, follow=True)
         self.assertContains(saved, 'data-onboarding="video"')
         self.assertContains(self.client.get(path), 'data-onboarding=""')
+
+    def test_creator_opportunity_guide(self):
+        self.signup("creator")
+        choice = self.client.get("/panel/?guide=choose")
+        self.assertContains(choice, "حسابك محتاج اعتماد")
+        for page in ("campaigns", "direct", "applications"):
+            path = f"/panel/{page}/?guide=creator"
+            self.assertContains(choice, path)
+            self.assertContains(self.client.get(path), f'data-guide-page="{page}"')
+        self.assertNotContains(self.client.get("/panel/direct/"), "data-guide-page")

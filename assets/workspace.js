@@ -12,13 +12,39 @@
       if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
     });
   }
-  const route = document.querySelector('[data-brand-page]')?.dataset.brandPage;
+  const route = document.querySelector('[data-guide-page]')?.dataset.guidePage;
   if (route && window.driver?.js) {
     const tips = [];
     function tip(element, title, description) {
       if (document.querySelector(element)) tips.push({element, popover:{title, description}});
     }
-    if (route === 'people') {
+    const creatorRoute = ['choose','campaigns','campaign','direct','applications','deal'].includes(route);
+    if (route === 'choose') {
+      tip('#findCampaign','إنتِ اللي بتقدّمي','اختاري حملة مناسبة وقدّمي عليها. هتلاقي رد البراند في «تقديماتي».');
+      tip('#findInvite','أو البراند بيختارك','الدعوات بتوصلك في «الدعوات الواردة». افتحي كل دعوة علشان تقبلي أو ترفضي أو تقترحي أجر مختلف.');
+    } else if (route === 'campaigns') {
+      tip('form.tools','دوري على حملة','اكتبي اسم الحملة أو البراند، أو اختاري التخصص واضغطي بحث.');
+      tip('.tiles article button','افتحي تفاصيل الحملة','قارني الأجر ونوع المحتوى وبعدين افتحي التفاصيل علشان تراجعي المطلوب قبل التقديم.');
+      tip('.tiles > p','مفيش حملات مطابقة','جرّبي مسح الفلاتر أو ارجعي بعدين. لما حملة تظهر افتحي تفاصيلها من هنا.');
+    } else if (route === 'campaign') {
+      tip('.panel .description','راجعي المطلوب','اتأكدي إن نوع الفيديو والأجر وآخر يوم للتقديم وميعاد التسليم مناسبين ليكي.');
+      tip('.panel.form form button.solid','قدّمي على الحملة','بعد الجولة اضغطي «قدّمي على الحملة» لو موافقة. هتتابعي الطلب من «تقديماتي» ورقم واتساب بيتشارك بعد القبول.');
+      tip('.panel.form .applyNotice','التقديم مش متاح دلوقتي','راجعي الرسالة هنا. لو حسابك تحت المراجعة، استني الاعتماد وبعدها اتأكدي إن التقديم لسه مفتوح.');
+      tip('.panel.form [data-go^="deal/"]','قدّمتي بالفعل','اضغطي على حالة الطلب علشان تشوفي التفاصيل من غير ما تقدّمي تاني.');
+    } else if (route === 'direct' || route === 'applications') {
+      const invites = route === 'direct';
+      tip('form.tools',invites?'الدعوات الواردة':'تابعي تقديماتك','ابحثي باسم البراند أو الحملة، أو اختاري حالة الطلب واضغطي بحث.');
+      tip('.panel.form .item',invites?'افتحي الدعوة':'افتحي طلبك',invites?
+        'هنا اسم البراند وحالة الدعوة. اضغطي على العنوان لعرض التفاصيل وخيارات الرد.':'اضغطي على اسم الحملة علشان تراجعي الحالة وتشوفي لو البراند وافق.');
+      tip('.panel.form > p',invites?'مفيش دعوات مطابقة':'مفيش تقديمات مطابقة',invites?
+        'أول ما توصلك دعوة افتحيها من هنا. تقدري تقبلي، ترفضي، أو تطلبي تعديل الأجر.':'بعد ما تقدّمي على حملة هتلاقي طلبك هنا. لو محدّدة فلاتر جرّبي تمسحيها.');
+    } else if (route === 'deal') {
+      tip('.panel.form .tag','حالة التعاون','راجعي الحالة وتفاصيل المنتج والأجر وموعد التسليم قبل أي قرار.');
+      tip('.dealActions:has([value="3"])','قبول أو رفض','القبول بيفتح التواصل على واتساب للطرفين. لو الدعوة مش مناسبة اختاري رفض. كل زر بينفّذ القرار فورًا بعد الجولة.');
+      tip('form:has(input[name=counter])','عايزة تغيّري الأجر؟','اكتبي الأجر المقترح بالجنيه وأضيفي ملاحظاتك، وبعدها اضغطي طلب تعديل واستني رد البراند.');
+      tip('.dealActions [value="5"]','إلغاء التقديم','لو مش هتقدري تنفّذي المطلوب تقدري تلغي تقديمك من هنا.');
+      tip('a[href^="https://wa.me/"]','تم القبول','افتحي واتساب من هنا علشان تتفقي مع البراند على باقي التفاصيل.');
+    } else if (route === 'people') {
       tip('form.tools','مين مناسبة للبراند؟','ضيّق البحث بالتخصص والمحافظة، وبعدها اضغط بحث.');
       if (document.querySelector('.tiles article')) {
         tip('.tiles article button','شوف شغلها الأول','افتح البروفايل وراجع نماذج الفيديو والسعر قبل ما تبعت الدعوة.');
@@ -44,7 +70,7 @@
         'بعد ما تكمّل البيانات اضغط نشر الحملة أو احفظ مسودة. تابع حالة النشر من حملاتي وراجع المتقدمات من طلبات التقديم.');
     }
     if (tips.length) {
-      const tour=window.driver.js.driver({steps:tips, showProgress:true, progressText:'{{current}} من {{total}}',
+      const tour=window.driver.js.driver({steps:tips,disableActiveInteraction:creatorRoute, showProgress:true, progressText:'{{current}} من {{total}}',
         nextBtnText:'التالي',prevBtnText:'السابق',doneBtnText:'تمام',popoverClass:'tallaGuide',
         animate:!matchMedia('(prefers-reduced-motion: reduce)').matches,
         onPopoverRender: pop=>{pop.closeButton.textContent='تخطي';pop.closeButton.setAttribute('aria-label','تخطي الجولة')}});
@@ -115,9 +141,9 @@
       else guide.moveNext();
     };
     step('.profileHeading','بياناتك اتحفظت',root.querySelector('progress').value === root.querySelector('progress').max
-      ? 'كمّلتي كل خطوات البروفايل. تقدري تتابعي حالة حسابك من لوحة التحكم.'
+      ? 'كمّلتي البروفايل. تعالي نشوف إزاي تقدّمي على حملة وتردّي على دعوة.'
       : 'تقدري تكمّلي باقي الخطوات في أي وقت من الملف الشخصي.');
-    steps.at(-1).popover.onNextClick = () => location.assign('/panel/');
+    steps.at(-1).popover.onNextClick = () => location.assign('/panel/?guide=choose');
     for (const form of [profile, upload]) {
       form.addEventListener('submit', () => {
         if (!guide.isActive()) return;
@@ -132,7 +158,7 @@
   const guide = window.driver.js.driver({
     steps, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     showProgress:true, progressText:'{{current}} من {{total}}', nextBtnText:'التالي',
-    prevBtnText:'السابق', doneBtnText:onboarding?(creator?'لوحة التحكم':'حفظ ومتابعة'):'تمام', popoverClass:'tallaGuide',
+    prevBtnText:'السابق', doneBtnText:onboarding?(creator?'الحملات والدعوات':'حفظ ومتابعة'):'تمام', popoverClass:'tallaGuide',
     stageRadius:15, stagePadding:5, overlayOpacity:.48,
     onPopoverRender: pop => {
       if (creator && onboarding && guide.getActiveIndex() === 4) {

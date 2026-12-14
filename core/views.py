@@ -255,7 +255,15 @@ def decide(r, p, pk, manager):
     if manager:
         event(r, msg, x.creator)
     return back(
-        r, f"deal/{pk}/", msg, d.brand if p == x.creator or manager else x.creator
+        r,
+        f"deal/{pk}/"
+        + (
+            "?guide=creator"
+            if p == x.creator and r.GET.get("guide") == "creator"
+            else ""
+        ),
+        msg,
+        d.brand if p == x.creator or manager else x.creator,
     )
 
 
@@ -602,6 +610,12 @@ def dashboard(r, page="", pk=None):
             next_field=next((key for key, done in tasks if not done), ""),
         )
 
+    if c:
+        context["creator_choice"] = not page and r.GET.get("guide") == "choose"
+        context["creator_walk"] = (
+            page in ("campaigns", "campaign", "direct", "deal", "applications")
+            and r.GET.get("guide") == "creator"
+        )
     if b:
         context["brand_choice"] = not page and r.GET.get("guide") == "choose"
         context["brand_walk"] = (
@@ -878,7 +892,14 @@ def dashboard(r, page="", pk=None):
                     return redirect(r.path)
                 _, created = Deal.objects.get_or_create(creator=p, campaign=d)
                 if created:
-                    return back(r, "applications/", "تقديم جديد • " + d.title, d.brand)
+                    return back(
+                        r,
+                        "applications/?guide=creator"
+                        if context.get("creator_walk")
+                        else "applications/",
+                        "تقديم جديد • " + d.title,
+                        d.brand,
+                    )
         return show(d=d, mine=mine, rows=apps.filter(campaign=d))
     if page in ("direct", "applications", "won"):
         rows = {"direct": direct, "applications": apps, "won": won}[page]
