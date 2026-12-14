@@ -12,7 +12,7 @@
 {% endfor %}
 </fieldset>
 <div class=quick><button class="btn primary" id=saveProfile>حفظ التغييرات</button>
-{% if c %}<a class="btn secondary" href="#portfolio">نماذج شغلي ↓</a>{% else %}<a class="btn secondary" href="/panel/people/">اكتشف المواهب</a>{% endif %}</div>
+{% if c %}<a class="btn secondary" href="#portfolio">نماذج شغلي ↓</a>{% else %}{% if not onboarding %}<a class="btn secondary" href="/panel/people/">اكتشف المواهب</a>{% endif %}{% endif %}</div>
 </form>
 {% if c %}<section class="panel form" id=portfolio><h3>نماذج شغلي</h3>
 <p>اختاري فيديو من تصويرك يوضّح أسلوبك. احفظي تغييرات البروفايل قبل رفع الفيديو.</p>

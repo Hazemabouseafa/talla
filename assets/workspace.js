@@ -12,12 +12,53 @@
       if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
     });
   }
+  const route = document.querySelector('[data-brand-page]')?.dataset.brandPage;
+  if (route && window.driver?.js) {
+    const tips = [];
+    function tip(element, title, description) {
+      if (document.querySelector(element)) tips.push({element, popover:{title, description}});
+    }
+    if (route === 'people') {
+      tip('form.tools','مين مناسبة للبراند؟','ضيّق البحث بالتخصص والمحافظة، وبعدها اضغط بحث.');
+      if (document.querySelector('.tiles article')) {
+        tip('.tiles article button','شوف شغلها الأول','افتح البروفايل وراجع نماذج الفيديو والسعر قبل ما تبعت الدعوة.');
+      } else {
+        tip('.tiles p','مفيش نتائج حاليًا','لو محدّد فلاتر جرّب تمسحها، أو ارجع لطرق التعاون واختار نشر حملة.');
+      }
+    } else if (route === 'person') {
+      tip('.panel.form h3','راجع البروفايل','قارن التخصص والسعر، وانزل لنماذج الشغل عشان تشوف أسلوب التصوير.');
+      tip('[data-go^="invite/"]','دعوة خاصة','بعد تفعيل الاشتراك، افتح نموذج الدعوة واكتب المطلوب والأجر وموعد التسليم. الدعوة بتوصل لصانعة المحتوى دي بس.');
+    } else if (route === 'plans') {
+      tip('.prices','اختار الباقة','نشر الحملات وإرسال الدعوات محتاجين اشتراك ساري. راجع المدة والسعر قبل الدفع.');
+      tip('#transfer .action','الدفع عن طريق InstaPay','بعد التحويل ارجع لنفس الصفحة عشان ترفع الإيصال.');
+      tip('#transfer input[type=file]','مراجعة الإيصال','ارفع الإيصال وابعت الطلب للإدارة. بعد التفعيل افتح «إزاي أبدأ تعاون؟» من قائمة حسابك.');
+    } else {
+      const direct = route === 'invite';
+      tip('#id_title',direct?'عنوان الدعوة':'اسم الحملة','اكتب عنوان واضح زي «فيديو تجربة غسول للوجه» واختار التخصص المناسب.');
+      tip('#id_description','تفاصيل المحتوى','وضّح المنتج وفكرة الفيديو ومدته واللقطات المطلوبة وحقوق الاستخدام.');
+      tip('#id_price','الأجر ونوع الفيديو','اكتب أجر الفيديو بالجنيه وحدد نوعه. راجع أي بيانات اتملّت تلقائيًا.');
+      tip('#id_delivery','موعد التسليم','اختار اليوم اللي محتاج تستلم فيه المحتوى.');
+      if (!direct) tip('#id_quantity','عدد المشاركات','حدّد عدد صانعات المحتوى وآخر يوم للتقديم قبل التسليم.');
+      tip('form.panel.form button.solid',direct?'إرسال الدعوة':'نشر الحملة',direct?
+        'راجع التفاصيل واضغط إرسال الدعوة بنفسك. تابع الرد من الدعوات المرسلة، وواتساب هيتاح بعد القبول.':
+        'بعد ما تكمّل البيانات اضغط نشر الحملة أو احفظ مسودة. تابع حالة النشر من حملاتي وراجع المتقدمات من طلبات التقديم.');
+    }
+    if (tips.length) {
+      const tour=window.driver.js.driver({steps:tips, showProgress:true, progressText:'{{current}} من {{total}}',
+        nextBtnText:'التالي',prevBtnText:'السابق',doneBtnText:'تمام',popoverClass:'tallaGuide',
+        animate:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+        onPopoverRender: pop=>{pop.closeButton.textContent='تخطي';pop.closeButton.setAttribute('aria-label','تخطي الجولة')}});
+      document.querySelector('#explain').onclick=()=>tour.drive();
+      if (!document.querySelector('.errorlist') && !location.search.includes('&') && !performance.getEntriesByType('navigation').some(e=>e.type==='back_forward')) tour.drive();
+    }
+    return;
+  }
   const root = document.querySelector('[data-tour]')?.closest('[data-role]');
   if (!root || !window.driver?.js) return;
   const creator = root.dataset.role === 'creator';
   const editing = root.classList.contains('editProfile');
   const key = 'talla:guide:1:' + root.dataset.user + ':' + (editing ? 'profile' : 'home');
-  const onboarding = creator && editing && root.dataset.onboarding;
+  const onboarding = editing && root.dataset.onboarding;
   const steps = [];
   function step(element, title, description) {
     if (document.querySelector(element)) steps.push({element, popover: {title, description}});
@@ -37,7 +78,21 @@
   }
   const profile = document.querySelector('#editProfile');
   const upload = document.querySelector('#uploadSample');
-  if (onboarding) {
+  if (onboarding && !creator) {
+    const [identity,about,save] = steps;
+    identity.popover.title = 'أهلاً بيك في طلّة';
+    identity.popover.description = 'اكتب اسم البراند بدل اسمك الشخصي وراجع رقم واتساب اللي هتتواصل عليه بعد قبول التعاون.';
+    for (const item of [identity,about]) {
+      item.popover.onNextClick = () => {
+        const invalid = document.querySelector(item.element).querySelector(':invalid');
+        if (invalid) return invalid.reportValidity();
+        guide.moveNext();
+      };
+    }
+    save.popover.description = 'احفظ بيانات البراند عشان تختار بين نشر حملة مفتوحة ودعوة صانعة محتوى بالاسم.';
+    save.popover.onNextClick = () => profile.requestSubmit();
+  }
+  if (onboarding && creator) {
     const [identity, about, work, save, video] = steps;
     identity.popover.title = 'أهلاً بيكي في طلّة';
     identity.popover.description = 'راجعِي اسمك ورقم واتساب. تقدري تعدّلي البيانات هنا قبل ما تضغطي التالي.';
@@ -77,10 +132,10 @@
   const guide = window.driver.js.driver({
     steps, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     showProgress:true, progressText:'{{current}} من {{total}}', nextBtnText:'التالي',
-    prevBtnText:'السابق', doneBtnText:onboarding?'لوحة التحكم':'تمام', popoverClass:'tallaGuide',
+    prevBtnText:'السابق', doneBtnText:onboarding?(creator?'لوحة التحكم':'حفظ ومتابعة'):'تمام', popoverClass:'tallaGuide',
     stageRadius:15, stagePadding:5, overlayOpacity:.48,
     onPopoverRender: pop => {
-      if (onboarding && guide.getActiveIndex() === 4) {
+      if (creator && onboarding && guide.getActiveIndex() === 4) {
         const updateLabel = () => pop.nextButton.textContent = upload.elements.video.files.length ? 'رفع ومتابعة' : 'هرفعه بعدين';
         upload.elements.video.onchange = updateLabel;
         updateLabel();

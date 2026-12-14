@@ -511,7 +511,8 @@ def dashboard(r, page="", pk=None):
             if not reserved and new.role == "creator":
                 r.session["creator_guide"] = "start"
                 return back(r, "profile/", "تم إنشاء الحساب")
-            return back(r, "", "تم إنشاء الحساب")
+            r.session["brand_setup"] = (reserved or new).pk
+            return back(r, "profile/", "تم إنشاء الحساب")
         return render(r, "panel.html", dict(ctx(r), signup=form))
     if not manager and p.state == "blocked":
         return render(r, "panel.html", dict(ctx(r), locked="الحساب موقوف حاليًا"))
@@ -599,6 +600,13 @@ def dashboard(r, page="", pk=None):
             completed=sum(done for _, done in tasks),
             total=len(tasks),
             next_field=next((key for key, done in tasks if not done), ""),
+        )
+
+    if b:
+        context["brand_choice"] = not page and r.GET.get("guide") == "choose"
+        context["brand_walk"] = (
+            page in ("people", "person", "new", "invite", "plans")
+            and r.GET.get("guide") == "brand"
         )
 
     def show(**kw):
@@ -694,6 +702,9 @@ def dashboard(r, page="", pk=None):
             fields += " state" + (" expiry" if o.role == "brand" else "")
         form = editor(r, Profile, fields, o) if editing else None
         onboarding = ""
+        brand_setup = b and page == "profile" and r.session.get("brand_setup") == p.pk
+        if brand_setup:
+            onboarding = "correct" if post else "start"
         if c and page == "profile":
             if not post:
                 onboarding = r.session.pop("creator_guide", "")
@@ -752,6 +763,9 @@ def dashboard(r, page="", pk=None):
                 return redirect(r.path)
             if form.is_valid():
                 form.save()
+                if brand_setup:
+                    r.session.pop("brand_setup", None)
+                    return back(r, "?guide=choose", "تم حفظ بيانات البراند")
                 if onboarding:
                     r.session["creator_guide"] = (
                         "finish" if p.clip_set.exists() else "video"
@@ -804,7 +818,11 @@ def dashboard(r, page="", pk=None):
         check(b or (manager and page == "edit"))
         if b and not p.subscribed and page != "edit":
             messages.error(r, "فعّل الاشتراك الأول.")
-            return redirect("/panel/plans/")
+            return redirect(
+                "/panel/plans/?guide=brand"
+                if context.get("brand_walk")
+                else "/panel/plans/"
+            )
         o = get_object_or_404(people, pk=pk) if page == "invite" else None
         obj = get_object_or_404(camps, pk=pk) if page == "edit" else None
         fields = "title category description price kind city photo delivery"

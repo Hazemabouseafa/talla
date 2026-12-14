@@ -1,15 +1,15 @@
 {% if page == 'people' or page == 'favorites' or page == 'campaigns' or page == 'brands' or page == 'direct' or page == 'applications' or page == 'won' or page == 'history' %}
-<form class="tools flex"><input name=q value="{{ q }}" placeholder="بحث بالاسم">
+<form class="tools flex">{% if brand_walk %}<input type=hidden name=guide value=brand>{% endif %}<input name=q value="{{ q }}" placeholder="بحث بالاسم">
 {% if page == 'people' or page == 'favorites' or page == 'campaigns' %}
 <select name=category aria-label="التخصص"><option value="">كل التخصصات</option>{% for n,cat in cats %}<option value="{{ n }}" {% if request.GET.category == n|stringformat:'s' %}selected{% endif %}>{{ cat }}</option>{% endfor %}</select>
 {% if page != 'campaigns' %}<select name=experience aria-label="الخبرة"><option value="">مستوى الخبرة</option><option value=new {% if request.GET.experience == 'new' %}selected{% endif %}>موهبة جديدة</option><option value=mid {% if request.GET.experience == 'mid' %}selected{% endif %}>خبرة متوسطة</option><option value=pro {% if request.GET.experience == 'pro' %}selected{% endif %}>محترفة</option></select>
 <input type=number min=0 name=price value="{{ request.GET.price }}" placeholder="أقصى سعر بالجنيه"><input name=city placeholder="المحافظة" value="{{ request.GET.city }}">{% endif %}
 {% elif page == 'direct' or page == 'applications' or page == 'won' %}
 <select name=status aria-label="الحالة"><option value="">كل الحالات</option>{% for n,t in states %}<option value="{{ n }}" {% if request.GET.status == n|stringformat:'s' %}selected{% endif %}>{% if not n and page == 'direct' %}في الانتظار{% else %}{{ t }}{% endif %}</option>{% endfor %}</select>{% endif %}
-<button class=solid>بحث</button><a href="{{ request.path }}">مسح الفلاتر</a></form>{% endif %}
+<button class=solid>بحث</button><a href="{{ request.path }}{% if brand_walk %}?guide=brand{% endif %}">مسح الفلاتر</a></form>{% endif %}
 {% if page == 'people' or page == 'favorites' or page == 'brands' %}
 {% if manager %}<div class=panel>{% include 'people.html' %}</div>{% else %}
-<div class=tiles>{% for o in people %}<article class=panel>{% include 'avatar.html' with size='poster' %}<h3>{{ o.name }}</h3><p>{{ o.get_category_display }} · {{ o.city }}<br>{{ o.get_experience_display }} · {% if o.price %}من {{ o.price }} جنيه{% else %}حسب الاتفاق{% endif %}</p><button class="outline wide" data-go="person/{{ o.pk }}/">عرض البروفايل</button></article>{% empty %}<p>مفيش نتائج مطابقة.</p>{% endfor %}</div>{% endif %}
+<div class=tiles>{% for o in people %}<article class=panel>{% include 'avatar.html' with size='poster' %}<h3>{{ o.name }}</h3><p>{{ o.get_category_display }} · {{ o.city }}<br>{{ o.get_experience_display }} · {% if o.price %}من {{ o.price }} جنيه{% else %}حسب الاتفاق{% endif %}</p><button class="outline wide" data-go="person/{{ o.pk }}/{% if brand_walk %}?guide=brand{% endif %}">عرض البروفايل</button></article>{% empty %}<p>مفيش نتائج مطابقة.</p>{% endfor %}</div>{% endif %}
 {% elif page == 'campaigns' %}
 <div class=tiles>{% for d in camps %}<article class=panel>{% include 'product.html' with size='poster' %}<h3>{{ d.title }}</h3><small>{{ d.brand.name }} · {{ d.get_state_display }}</small><p>{{ d.get_category_display }} · {{ d.price }} جنيه للفيديو<br>العدد المطلوب {{ d.quantity }}</p><button class="outline wide" data-go="campaign/{{ d.pk }}/">تفاصيل الحملة</button>{% if not c %}<button class="text wide" data-go="edit/{{ d.pk }}/">إدارة الحملة</button>{% endif %}</article>{% empty %}<p>مفيش حملات مطابقة حاليًا.</p>{% endfor %}</div>
 {% elif page == 'direct' or page == 'applications' or page == 'won' %}
@@ -31,7 +31,7 @@
 {% include 'profile_edit.html' %}
 {% elif page == 'profile' or page == 'person' %}
 <div class="panel form">{% include 'avatar.html' with o=person size='poster' %}<h3>{{ person.name }}</h3>{% if person.role == 'creator' %}<small>{{ person.city }} · {{ person.get_category_display }} · {{ person.get_experience_display }}</small>{% endif %}<p>{{ person.bio }}</p>{% if person.price %}<b>من {{ person.price }} جنيه للفيديو</b>{% endif %}
-{% if b and not form %}<button class="solid wide" data-go="invite/{{ person.pk }}/">دعوة للتعاون</button><form method=post>{% csrf_token %}<button class="outline wide" name=favorite>{% if favorite %}إزالة من المفضلات{% else %}إضافة للمفضلات{% endif %}</button></form>{% endif %}
+{% if b and not form %}<button class="solid wide" data-go="invite/{{ person.pk }}/{% if brand_walk %}?guide=brand{% endif %}">{% if brand_walk and not profile.subscribed %}فعّل الاشتراك لإرسال دعوة{% else %}دعوة للتعاون{% endif %}</button><form method=post>{% csrf_token %}<button class="outline wide" name=favorite>{% if favorite %}إزالة من المفضلات{% else %}إضافة للمفضلات{% endif %}</button></form>{% endif %}
 {% if person.role == 'creator' %}<h3>نماذج الشغل</h3>{% for clip in clips %}<video controls preload=metadata playsinline src="/files/clip/{{ clip.pk }}/"></video>{% if form %}<form method=post>{% csrf_token %}<button class=text name=clip value="{{ clip.pk }}">{% if manager %}{% if clip.visible %}إخفاء{% else %}إظهار{% endif %}{% else %}حذف الفيديو{% endif %}</button></form>{% endif %}{% empty %}<small>لسه مفيش فيديوهات.</small>{% endfor %}
 {% if c and form %}<form method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٥٠ ميجا<input type=file name=video accept="video/mp4,video/webm" required></label><button class=outline name=upload>رفع الفيديو</button></form>{% endif %}{% endif %}</div>
 {% elif page == 'addbrand' %}
