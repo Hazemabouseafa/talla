@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: talla
       POSTGRES_USER: talla
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -27,13 +27,13 @@ services:
       retries: 4
       start_period: 90s
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
-      SECRET_KEY: ${SECRET_KEY:?required}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
+      SECRET_KEY: ${SERVICE_PASSWORD_64_DJANGO}
       HOSTNAME_PUBLIC: ${HOSTNAME_PUBLIC:-talla.cc}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:?required}
-      TALLA_SETUP_CODE: ${TALLA_SETUP_CODE:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      TALLA_SETUP_CODE: ${SERVICE_PASSWORD_64_SETUP}
     volumes:
       - receipts:/app/private
 volumes:
