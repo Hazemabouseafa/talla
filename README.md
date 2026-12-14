@@ -8,7 +8,7 @@
 
 ## ٢. متغيرات التشغيل قبل أول Deploy
 
-حدّث تعريف Compose في Coolify من الفرع main. في Environment Variables ضمن Production أضف ADMIN_EMAIL بقيمة بريد Google الأساسي لمدير الموقع مع تفعيل Runtime. اترك HOSTNAME_PUBLIC على talla.cc. لا تضع مفاتيح Google في المستودع.
+حدّث تعريف Compose في Coolify من الفرع main. في Environment Variables ضمن Production أضف ADMIN_EMAIL بقيمة بريد Google الأساسي لمدير الموقع مع تفعيل Runtime. احذف HOSTNAME_PUBLIC القديم إن وجد. لا تضع مفاتيح Google في المستودع.
 
 يستخدم هذا الملف [توليد القيم في Coolify](https://coolify.io/docs/applications/builds/docker-compose#generated-stack-values). تأكد بعد تحميل التعريف من وجود القيم التالية في Environment Variables.
 
@@ -50,7 +50,6 @@
 
 التحقق المحلي تم باستخدام PostgreSQL 17.12، مع إنشاء الجداول من الصفر وجمع الملفات الثابتة وفحص الإطلاق و20 اختبارًا منفصلًا. تم التحقق من قراءة Docker Compose بملف متغيرات بناء فارغ ثم بقيم تشغيل منفصلة. تم التحقق من توفر الحزم المستهدفة لـPython 3.13 على Linux x86_64. لا تشمل هذه النتائج بناء صورة Docker فعليًا أو نشر Coolify أو الدخول بمفاتيح Google الفعلية أو تنفيذ تحويل مالي.
 
-## رابط Coolify المؤقت
+## الدومين الأساسي
 
-اترك HOSTNAME_PUBLIC=talla.cc للدومين الأساسي. يقرأ التطبيق COOLIFY_URL وCOOLIFY_FQDN تلقائيًا عند توفرهما. لو ظهر 400 على عنوان إضافي، انسخ اسم المضيف من شريط العنوان إلى TALLA_EXTRA_HOSTS في Environment Variables لخدمة web ثم احفظ وأعد النشر. يمكن فصل عدة عناوين بفاصلة إنجليزية. لا تستخدم نجمة.
-رابط HTTP المؤقت مخصص لمعاينة الصفحة العامة فقط. استخدم https://talla.cc/setup/google/ للإعداد بعد ربط الدومين وتفعيل HTTPS.
+اربط https://talla.cc بخدمة web في Coolify واضبط DNS وشهادة HTTPS. عند إضافة www اربطه بنفس الخدمة مع شهادة صالحة. أي عنوان إضافي معروف للتطبيق يحوّل الزائر إلى https://talla.cc قبل تسجيل الدخول. تأكد من عدم وجود تحويل عكسي في إعدادات البروكسي. عناوين Coolify الإضافية تُستخدم للتحويل فقط.

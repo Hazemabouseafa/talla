@@ -1,7 +1,6 @@
 import os
 from urllib.parse import urlsplit
 
-from django.core.exceptions import ImproperlyConfigured
 from django.http.request import split_domain_port
 
 
@@ -21,11 +20,7 @@ def hostname(value):
     return None
 
 
-def public_host():
-    host = hostname(os.getenv("HOSTNAME_PUBLIC", "talla.cc"))
-    if not host:
-        raise ImproperlyConfigured("Invalid HOSTNAME_PUBLIC")
-    return host
+PUBLIC_HOST = "talla.cc"
 
 
 def configured_hosts(primary):
