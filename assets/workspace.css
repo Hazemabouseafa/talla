@@ -1,0 +1,63 @@
+.account{position:relative;color:#39264f;font-size:14px}
+.account summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:4px 6px;cursor:pointer;border-radius:15px;list-style:none}
+.account summary::-webkit-details-marker{display:none}
+.account summary:hover,.account[open] summary,.accountList a:hover{background:#f5f1ff}
+.account[open] summary svg{transform:rotate(180deg)}
+.account .who{max-width:175px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.accountList{position:absolute;z-index:40;inset-inline-end:0;top:calc(100% + 8px);width:min(225px,83vw);background:white;border:1px solid #e6def1;box-shadow:0 12px 36px #30204721;border-radius:18px;padding:7px}
+.accountList a,.accountList button,#app .accountList button{display:flex;text-decoration:none;align-items:center;justify-content:start;min-height:44px;width:100%;padding:8px 14px;font:inherit;color:inherit;border-radius:11px;background:white}
+.accountList form{border-top:1px solid #eee9f6;margin:4px 0 0;padding-top:4px}
+.accountList button,#app .accountList button{color:#a52544}
+.accountList button:hover,#app .accountList button:hover{background:#fff2f4}
+#app .btn,.driver-popover.tallaGuide button:not(.driver-popover-close-btn){
+ --bs-btn-border-width:1px;--bs-btn-border-radius:14px;--bs-btn-color:#5821ba;--bs-btn-bg:#f2ebff;
+ --bs-btn-hover-color:#41128e;--bs-btn-hover-bg:#e8dcff;--bs-btn-hover-border-color:transparent;
+ display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:9px 17px;line-height:1.55;
+ font-family:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;border-radius:14px
+}
+#app .primary,#app .solid,.driver-popover.tallaGuide .driver-popover-footer button.driver-popover-next-btn{color:white;background:#6930da;border:1px solid transparent}
+#app .primary:hover,#app .solid:hover,.driver-popover.tallaGuide .driver-popover-footer button.driver-popover-next-btn:hover{background:#5120b0;color:white}
+#app .guide{background:transparent;border:1px solid #d9caef;color:#5927ad}
+#app .guide:hover{background:#eee6ff}
+#app .inner button:is(.btn,.solid,.outline){min-height:44px}
+#app :is(.btn,.solid,.outline):active{transform:translateY(1px)}
+#app :is(.btn,.solid,.outline):disabled{opacity:.55;cursor:not-allowed}
+.account :focus-visible,#app :focus-visible,.tallaGuide button:focus-visible{outline:3px solid #8652f3;outline-offset:3px}
+.start,.profileHeading,.quick,.completion{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.start{background:#f2edff;justify-content:space-between;padding:20px 24px;border-radius:20px;margin-bottom:24px;gap:16px}
+.start h3,.profileHeading h3{font-size:18px;margin:0 0 5px}
+.completion{color:#594869;font-size:13px;gap:8px}
+.completion progress{accent-color:#7034d7;width:92px;height:9px}
+.start .secondary{background:#fff}
+.profileHeading .guide{margin-inline-start:auto}
+.editProfile .form{max-width:780px}
+.editProfile fieldset{margin:22px 0;padding:0;min-width:0;border:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.editProfile legend{width:100%;padding:18px 0 12px;border-top:1px solid #eee9f6;font-size:17px;font-weight:700}
+.entry{min-width:0}
+.entry-bio,.entry-photo{grid-column:1/-1}
+.editProfile :is(input,select,textarea,section){scroll-margin-top:90px;max-width:100%}
+.editProfile .entry :is(input,select,textarea){margin:6px 0;min-height:46px}
+.editProfile textarea{resize:vertical}
+.editProfile small{display:block;color:#625571}
+.editProfile input::file-selector-button{border:none;background:#f2ebff;color:#5423aa;border-radius:9px;font:inherit;cursor:pointer;padding:7px 12px;margin-inline-end:10px}
+.editProfile .errorlist{color:#a32546}
+.driver-popover.tallaGuide{direction:rtl;text-align:right;width:min(330px,88vw);max-width:88vw;padding:20px;border-radius:20px;color:#302043;font-family:inherit}
+.driver-popover.tallaGuide *{font-family:inherit;text-shadow:none}
+.tallaGuide .driver-popover-title{font-size:18px;padding-inline-end:54px}
+.tallaGuide .driver-popover-description{font-size:15px;line-height:1.85;color:#594869}
+.tallaGuide .driver-popover-close-btn{right:auto;left:6px;top:8px;font-size:13px;color:#5a417c;width:auto;padding:4px 8px}
+.tallaGuide .driver-popover-footer{align-items:center;gap:6px;flex-wrap:wrap}
+.tallaGuide .driver-popover-progress-text{color:#625571}
+.tallaGuide .driver-popover-navigation-btns{display:flex;gap:6px}
+.driver-popover.tallaGuide .driver-popover-prev-btn{background:#f5f1ff;color:#5223a0;border:0}
+@media(max-width:650px){
+ .editProfile fieldset{grid-template-columns:minmax(0,1fr);gap:12px}
+ .start{padding:16px}
+ .quick{width:100%;gap:8px}
+ .quick .btn{flex:1 1 auto}
+ #app .quick .btn,#app .profileHeading .guide{padding:9px 11px;font-size:13px}
+ .profileHeading h3{overflow-wrap:anywhere}
+ .profileHeading .guide{margin-inline-start:0}
+ .completion progress{width:68px}
+ .driver-popover.tallaGuide{padding:16px}
+}

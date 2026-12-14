@@ -1,13 +1,15 @@
 <!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="/static/talla.svg"><title>{{ title }} | طلّة</title><link rel=stylesheet href="/static/site.css"><link rel=stylesheet href="/static/panel.css"><script src="/static/ui.js" defer></script>
+{% if not manager and not page or page == 'profile' %}<link rel=stylesheet href="/static/vendor/driver.css"><script defer src="/static/vendor/driver.js.iife.js"></script>{% endif %}
+<link rel=stylesheet href="/static/vendor/buttons.css"><link rel=stylesheet href="/static/workspace.css"><script defer src="/static/workspace.js"></script>
 <body><div id=app><div class="shell {% if manager %}adm{% endif %}"><aside><div class=bar><button class=logo onclick="location.href='/'">طلّة</button><button class=mobile onclick="toggleNav()">✕</button></div>
 {% for key,label,num in nav %}{% if forloop.first %}<small>{% if manager %}إدارة المنصة{% else %}مساحة العمل{% endif %}</small>{% elif key == 'profile' or manager and key == 'plans' %}<small>{% if manager %}التشغيل والإعدادات{% else %}الحساب{% endif %}</small>{% endif %}
 <button class="link {% if key == page %}chosen{% endif %}" data-go="{% if key %}{{ key }}/{% endif %}"><span data-icon="{{ num }}"></span>{{ label }}{% if manager and key == 'plans' and pending_count %}<span class="count">{{ pending_count }}</span>{% endif %}</button>{% endfor %}
-<div class=foot><button class=link onclick="location.href='/'"><span data-icon=13></span>الصفحة الرئيسية</button><form method=post action="/accounts/logout/">{% csrf_token %}<button class=link>تسجيل الخروج</button></form></div></aside>
+<div class=foot><button class=link onclick="location.href='/'"><span data-icon=13></span>الصفحة الرئيسية</button></div></aside>
 <div><div class="bar top"><button class=mobile onclick="toggleNav()"><span data-icon=12></span> طلّة</button><strong>{{ title }}</strong><div class=flex><button aria-label="الإشعارات" class="bell {% if unread %}unread{% endif %}" data-icon=8 data-go="{% if manager %}reports{% else %}alerts{% endif %}/"></button>
-{% if manager %}<span class=mon>✦</span><span class=who>إدارة طلّة<small>مدير الموقع</small></span>{% else %}<button class=plain data-go="profile/">{% include 'avatar.html' with o=profile %}<span class=who>{{ profile.name }}<small>{{ profile.get_role_display }}</small></span></button>{% endif %}</div></div>
+{% include 'account.html' %}</div></div>
 <div class=inner>{% if manager %}<div hidden class="update" role=status data-last="{{ last_request }}" data-count="{{ pending_count }}" id=paymentUpdate><span></span><a href="/panel/plans/?filter=pending">مراجعة الطلبات ←</a></div>{% endif %}{% for message in messages %}<div role=status class="panel space">{{ message }}</div>{% endfor %}
 {% if page %}<div class=bar><h2>{{ title }}</h2>
 {% if page == 'campaigns' and b %}<button class=solid data-go="new/">+ حملة جديدة</button>{% elif page == 'brands' %}<button class=solid data-go="addbrand/">+ براند جديد</button>{% else %}<button class=text onclick="history.back()">رجوع</button>{% endif %}</div>
-{% include 'pages.html' %}{% else %}{% include 'overview.html' %}{% endif %}
+{% include 'pages.html' %}{% else %}{% if not manager %}{% include 'start.html' %}{% endif %}{% include 'overview.html' %}{% endif %}
 {% if not manager %}<button class=text data-go="reports/">إبلاغ الإدارة</button>{% endif %}
 </div></div></div></div></body></html>

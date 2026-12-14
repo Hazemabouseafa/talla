@@ -1,0 +1,7 @@
+<section class="start" data-role="{{ profile.role }}" data-user="{{ profile.pk }}">
+<div><h3>{% if next_field %}{% if c %}خلّي البراندات تتعرّف عليكِ{% else %}عرّف صانعات المحتوى ببراندك{% endif %}{% else %}{% if c %}جاهزة لفرصتك الجاية؟{% else %}ابدأ تعاون جديد{% endif %}{% endif %}</h3>
+{% if next_field %}<div class=completion><progress value="{{ completed }}" max="{{ total }}"></progress> اكتمل {{ completed }} من {{ total }}</div>{% endif %}</div>
+<div class=quick>
+{% if next_field %}<a class="btn primary" href="/panel/profile/#{% if next_field != 'portfolio' %}id_{% endif %}{{ next_field }}">{% if next_field == 'portfolio' %}أضيفي أول فيديو{% elif c %}كمّلي بروفايلك{% else %}كمّل بيانات البراند{% endif %}</a>{% endif %}
+{% if c %}<a class="btn secondary" href="/panel/campaigns/">تصفّحي الحملات</a>{% else %}<a class="btn secondary" href="/panel/people/">اكتشف المواهب</a>{% endif %}
+<button class="btn guide" type=button data-tour>جولة سريعة</button></div></section>

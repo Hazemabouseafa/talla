@@ -27,6 +27,8 @@
 {% if phone %}<a href="https://wa.me/{{ phone }}" target=_blank rel=noreferrer>التواصل عبر واتساب</a>{% elif x.status == 3 and not manager %}<p>بانتظار إضافة رقم واتساب من الطرف التاني.</p>{% endif %}
 {% elif c %}{% if mine %}<button class=outline data-go="deal/{{ mine.pk }}/">{{ mine.label }} ←</button>{% elif profile.state != 'active' %}<p>حسابك محتاج اعتماد قبل التقديم.</p>{% elif d.available %}<form method=post>{% csrf_token %}<p>بالتقديم بتوافقي على مشاركة رقم واتساب مع البراند بعد القبول.</p><button class="solid wide">قدّمي على الحملة</button></form>{% else %}<p>التقديم اتقفل.</p>{% endif %}
 {% else %}<button class=outline data-go="edit/{{ d.pk }}/">إدارة الحملة</button><h3>المتقدمات</h3>{% include 'rows.html' %}{% endif %}</div>
+{% elif page == 'profile' and not manager %}
+{% include 'profile_edit.html' %}
 {% elif page == 'profile' or page == 'person' %}
 <div class="panel form">{% include 'avatar.html' with o=person size='poster' %}<h3>{{ person.name }}</h3>{% if person.role == 'creator' %}<small>{{ person.city }} · {{ person.get_category_display }} · {{ person.get_experience_display }}</small>{% endif %}<p>{{ person.bio }}</p>{% if person.price %}<b>من {{ person.price }} جنيه للفيديو</b>{% endif %}
 {% if b and not form %}<button class="solid wide" data-go="invite/{{ person.pk }}/">دعوة للتعاون</button><form method=post>{% csrf_token %}<button class="outline wide" name=favorite>{% if favorite %}إزالة من المفضلات{% else %}إضافة للمفضلات{% endif %}</button></form>{% endif %}
@@ -45,7 +47,7 @@
 {% if page == 'reports' %}<span class=tag>{% if e.closed %}تم الحل{% else %}مفتوح{% endif %}</span>{% endif %}
 {% if manager and page == 'reports' or manager and page == 'alerts' and not e.target %}<form method=post>{% csrf_token %}<button name=pk value="{{ e.pk }}" class=text>{% if page == 'alerts' %}سحب{% elif e.closed %}إعادة فتح{% else %}تم الحل{% endif %}</button></form>{% endif %}</div>{% empty %}<p>مفيش عناصر حاليًا.</p>{% endfor %}</div>
 {% endif %}
-{% if form %}<form method=post class="panel form" enctype="multipart/form-data">{% csrf_token %}
+{% if form and page != 'profile' or form and manager %}<form method=post class="panel form" enctype="multipart/form-data">{% csrf_token %}
 {% if page == 'invite' %}<h3>دعوة {{ person.name }}</h3>{% endif %}
 {% if page == 'plans' %}<h3>أسعار الاشتراكات</h3>{% endif %}{{ form.as_p }}<button class="solid wide">{% if page == 'invite' %}إرسال الدعوة{% elif page == 'new' %}نشر الحملة{% else %}حفظ التغييرات{% endif %}</button>
 {% if b and page == 'new' %}<button name=mode value=draft class="outline wide">حفظ مسودة</button>{% elif b and page == 'edit' %}<button name=mode value=closed class="outline wide">إغلاق الحملة</button>{% endif %}</form>{% endif %}

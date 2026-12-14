@@ -265,7 +265,7 @@ LABELS = dict(
     category="التخصص",
     city="المحافظة",
     bio="نبذة",
-    phone="واتساب بكود الدولة من غير +",
+    phone="رقم واتساب",
     photo="الصورة",
     experience="مستوى الخبرة",
     state="الحالة",
@@ -288,6 +288,20 @@ LABELS = dict(
 )
 
 
+def normalize_phone(value):
+    digits = value.strip().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
+    digits = "".join(digits.split()).replace("-", "")
+    if digits.startswith("+"):
+        return digits[1:]
+    if (
+        len(digits) == 11
+        and digits.startswith(("010", "011", "012", "015"))
+        and digits.isdecimal()
+    ):
+        return "2" + digits
+    return digits
+
+
 def editor(r, model, fields, obj=None):
     form = modelform_factory(
         model,
@@ -298,13 +312,26 @@ def editor(r, model, fields, obj=None):
             for k in ["delivery", "deadline", "expiry"]
         },
     )
-    f = form(r.POST or None, r.FILES or None, instance=obj)
+    data = r.POST or None
+    if data and "phone" in form.base_fields and "phone" in data:
+        data = data.copy()
+        data["phone"] = normalize_phone(data["phone"])
+    f = form(data, r.FILES or None, instance=obj)
     if "phone" in f.fields and (obj is None or not admin(r.user)):
         f.fields["phone"].required = True
         f.fields["phone"].widget = forms.TextInput(
-            attrs={"dir": "ltr", "inputmode": "tel", "placeholder": "20…"}
+            attrs={
+                "dir": "ltr",
+                "inputmode": "tel",
+                "placeholder": "01012345678",
+                "autocomplete": "tel",
+            }
         )
-        f.fields["phone"].help_text = "الرقم بيظهر للطرف التاني بعد قبول التعاون فقط."
+        f.fields[
+            "phone"
+        ].help_text = (
+            "رقم مصري أو رقم دولي بكود الدولة. بيظهر للطرف التاني بعد قبول التعاون فقط."
+        )
     if "photo" in f.fields:
         f.fields["photo"].widget = forms.FileInput(
             attrs={"accept": "image/png,image/jpeg,image/webp"}
@@ -555,6 +582,22 @@ def dashboard(r, page="", pk=None):
         states=STATES,
     )
 
+    if not manager and page in ("", "profile"):
+        tasks = [
+            ("phone", bool(p.name and p.phone)),
+            ("photo", bool(p.photo)),
+            ("bio", bool(p.bio.strip())),
+        ]
+        if c:
+            tasks.extend(
+                [("city", bool(p.city.strip())), ("portfolio", p.clip_set.exists())]
+            )
+        context.update(
+            completed=sum(done for _, done in tasks),
+            total=len(tasks),
+            next_field=next((key for key, done in tasks if not done), ""),
+        )
+
     def show(**kw):
         return render(r, "dashboard.html", {**context, **kw})
 
@@ -647,6 +690,24 @@ def dashboard(r, page="", pk=None):
         if manager:
             fields += " state" + (" expiry" if o.role == "brand" else "")
         form = editor(r, Profile, fields, o) if editing else None
+        if editing and not manager:
+            form.fields["name"].label = (
+                "اسم البراند" if b else "اسمك زي ما هيظهر للبراندات"
+            )
+            form.fields["bio"].widget.attrs.update(
+                rows=3,
+                placeholder=(
+                    "مثال: بصوّر مراجعات لمنتجات العناية بالبشرة باللهجة المصرية."
+                    if c
+                    else "مثال: براند ملابس مصري بندوّر على فيديوهات لتنسيق اللبس."
+                ),
+            )
+            form.fields["bio"].label = "نبذة عنك" if c else "نبذة عن البراند"
+            form.fields["photo"].label = "صورتك" if c else "لوجو البراند"
+
+            if c:
+                form.fields["city"].widget.attrs.update(placeholder="مثال: الإسكندرية")
+                form.fields["price"].label = "سعر الفيديو بالجنيه (اختياري)"
         if post:
             if "favorite" in r.POST:
                 check(b and o != p)

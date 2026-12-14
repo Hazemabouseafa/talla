@@ -1,0 +1,22 @@
+<div class="editProfile" data-role="{{ profile.role }}" data-user="{{ profile.pk }}">
+<form method=post enctype="multipart/form-data" class="panel form" id=editProfile>
+{% csrf_token %}{{ form.non_field_errors }}
+<div class=profileHeading>{% include 'avatar.html' with o=profile %}<div><h3>{{ profile.name }}</h3><div class=completion><progress value="{{ completed }}" max="{{ total }}"></progress>اكتمل {{ completed }} من {{ total }}</div></div>
+<button type=button class="btn guide" data-tour>جولة سريعة</button></div>
+<fieldset id=identity><legend>البيانات الأساسية</legend>
+{% for field in form %}
+{% if field.name == 'photo' %}</fieldset><fieldset id=about><legend>{% if c %}عرّفي البراندات بنفسك{% else %}هوية البراند{% endif %}</legend>{% endif %}
+{% if field.name == 'city' %}</fieldset><fieldset id=work><legend>تفاصيل شغلك</legend>{% endif %}
+<div class="entry entry-{{ field.name }}">{{ field.label_tag }}{{ field }}{{ field.errors }}
+{% if field.name == 'photo' %}<small>JPG أو PNG أو WebP حتى ٥ ميجا</small>{% elif field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>
+{% endfor %}
+</fieldset>
+<div class=quick><button class="btn primary" id=saveProfile>حفظ التغييرات</button>
+{% if c %}<a class="btn secondary" href="#portfolio">نماذج شغلي ↓</a>{% else %}<a class="btn secondary" href="/panel/people/">اكتشف المواهب</a>{% endif %}</div>
+</form>
+{% if c %}<section class="panel form" id=portfolio><h3>نماذج شغلي</h3>
+<p>اختاري فيديو من تصويرك يوضّح أسلوبك. احفظي تغييرات البروفايل قبل رفع الفيديو.</p>
+<form method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٥٠ ميجا<input type=file name=video accept="video/mp4,video/webm" required></label><button class="btn primary" name=upload>رفع الفيديو</button></form>
+{% for clip in clips %}<video controls preload=metadata playsinline src="/files/clip/{{ clip.pk }}/"></video><form method=post>{% csrf_token %}<button class=text name=clip value="{{ clip.pk }}">حذف الفيديو</button></form>{% endfor %}
+</section>{% endif %}
+</div>
