@@ -3,19 +3,23 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from hosts import configured_hosts, public_host
+
 BASE_DIR = Path(__file__).parent
 SECRET_KEY = os.environ["SECRET_KEY"]
-HOST = os.environ.get("HOSTNAME_PUBLIC", "talla.cc").lower().strip()
+HOST = public_host()
 if len(SECRET_KEY) < 50 or not HOST or "://" in HOST or "/" in HOST:
     raise ImproperlyConfigured(
         "Set a random SECRET_KEY of 50+ characters and a bare public hostname."
     )
 DEBUG = False
-ALLOWED_HOSTS = [HOST]
+ALLOWED_HOSTS = configured_hosts(HOST)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 CSRF_TRUSTED_ORIGINS = ["https://" + HOST]
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = True
+# PreviewMiddleware gates these public paths before SecurityMiddleware.
+SECURE_REDIRECT_EXEMPT = [r"^$", r"^health/$", r"^static/"]
 ROOT_URLCONF = "core.urls"
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -30,6 +34,7 @@ INSTALLED_APPS = [
     "core",
 ]
 MIDDLEWARE = [
+    "core.preview.PreviewMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
