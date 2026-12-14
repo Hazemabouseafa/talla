@@ -93,3 +93,22 @@
 .phonePair input{font-variant-numeric:tabular-nums}
 @media(max-width:650px){.sheet .phonePair :is(input,select),#app .phonePair :is(input,select){padding:6px;font-size:16px}}
 @media(max-width:650px){.phonePair{grid-template-columns:1fr 1fr}.sheet .phonePair select,#app .phonePair select{padding-inline:3px}}
+.phonePair select[hidden]{display:none!important}
+#app .phonePair .dialTrigger,.phonePair .dialTrigger{width:100%;height:48px;min-width:0;display:flex;align-items:center;justify-content:space-between;padding:0 10px;gap:5px;background:#faf8ff;color:#392455;border:1px solid #dfd4f3;border-radius:14px;font-size:16px;font-weight:600;cursor:pointer}
+.phonePair img,.dialMenu img{width:26px;height:26px;flex:none;object-fit:contain}
+#app .phonePair .dialTrigger:hover,.phonePair .dialTrigger:hover{border-color:#7440de;background:#f3eeff}
+dialog.dialMenu{position:fixed;inset:auto;margin:0;max-width:calc(100vw - 24px);height:min(414px,80dvh);max-height:calc(100dvh - 24px);padding:14px;background:white;color:#302043;border:1px solid #e8dff8;border-radius:20px;box-shadow:0 14px 40px #24103b20;overflow:hidden;font:inherit;pointer-events:auto}
+.dialMenu[open]{display:flex;flex-direction:column;gap:10px}
+.dialMenu::backdrop{background:#21133736}
+.dialMenu .dialHead{display:flex;align-items:center;justify-content:space-between}
+.dialHead button{font-size:22px;width:34px;height:34px;padding:0;color:#543879;background:#f5f0ff;border-radius:50%;line-height:1}
+.dialMenu input[type=search]{min-height:46px;width:100%;padding:8px 12px;font:inherit;font-size:16px;border:1px solid #c5b3e7;border-radius:12px;margin:0;outline-offset:1px}
+.dialMenu input:focus{outline:2px solid #7334d9}
+.dialResults{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dialResults [role=option]{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 10px;border-radius:10px;cursor:pointer;font-size:15px}
+.dialResults [role=option]:hover,.dialResults .highlight{background:#f2ecff;color:#5124a9}
+.dialResults bdi{margin-right:auto;color:#5a437b;font-variant-numeric:tabular-nums}
+.dialResults [aria-selected=true] span::after{content:" ✓";color:#6530bd}
+.dialEmpty{padding:15px;color:#655975}
+@media(max-width:600px){dialog.dialMenu[open]{top:12px!important;height:min(410px,50dvh)}}
+.driver-active dialog.dialMenu[open] *{pointer-events:auto!important}
