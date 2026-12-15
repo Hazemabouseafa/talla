@@ -12,7 +12,7 @@
       if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
     });
   }
-  const latest = document.querySelector('[data-latest]');
+  const latest = document.querySelector('.acceptedShortcut[data-latest]');
   let showingAcceptance=false;
   if (latest && window.driver?.js && !location.search.includes('tour=1')) {
     const key = 'talla:accepted:' + latest.dataset.owner + ':' + latest.dataset.latest;
@@ -178,8 +178,9 @@
     step('#identity','الاسم ورقم واتساب','اختار الدولة من القائمة واكتب رقم واتساب المحلي. التواصل متاح بعد قبول التعاون بس.');
     step('#about',creator?'إيه اللي بيميّز شغلك؟':'عرّفنا بالبراند',creator?'اختاري صورة واضحة واكتبي سطرين عن نوع الفيديوهات اللي بتحبي تصوّريها.':'ارفع اللوجو واكتب نبذة قصيرة عن منتجاتك ونوع المحتوى اللي بتدور عليه.');
     if (creator) step('#work','خلّي الوصول ليكي أسهل','افتحي قائمة المحافظة وابحثي باسمها، وبعدها حددي تخصصك وخبرتك. تقدري تسيبي السعر فاضي لو بيتغير حسب المطلوب.');
+    if (creator) step('#socials','حساباتك على السوشيال','الخطوة دي اختيارية. ضيفي رابط حسابك أو اسم المستخدم مع @. الروابط بتظهر للبراندات قبل قبول التعاون.');
     step('#saveProfile','احفظ التغييرات',creator?'احفظي بياناتك الأول، وبعدين ارفعي نموذج شغل من القسم اللي تحت.':'بعد الحفظ تقدر تختار صانعة محتوى من صفحة اكتشف المواهب.');
-    if (creator) step('#portfolio label','أول فيديو ليكي','فيديو واحد من تصويرك كفاية كبداية. اختاري الملف واضغطي على رفع الفيديو.');
+    if (creator) step('#sampleCount','نماذج شغلك','تقدري تضيفي لحد ٣ فيديوهات. لو وصلتي للحد، استبدلي فيديو أو احذفي واحد علشان تضيفي غيره.');
   } else {
     step('.start',creator?'ابدئي من بروفايلك':'جهّز حساب البراند',creator?'من هنا هتعرفي إيه اللي ناقص بروفايلك. كمّلي البيانات علشان البراند يعرف أسلوبك.':'أضف اللوجو ونبذة عن البراند علشان صانعات المحتوى يعرفوا مين بيدعوهم.');
     step('.start .secondary',creator?'اختاري حملة مناسبة':'اختار بنفسك',creator?'راجعي المطلوب والأجر وموعد التسليم قبل التقديم.':'تصفّح نماذج الشغل وابعت دعوة مباشرة لصانعة المحتوى المناسبة.');
@@ -204,10 +205,10 @@
     save.popover.onNextClick = () => profile.requestSubmit();
   }
   if (onboarding && creator) {
-    const [identity, about, work, save, video] = steps;
+    const [identity, about, work, socials, save, video] = steps;
     identity.popover.title = 'أهلاً بيكي في طلّة';
     identity.popover.description = 'راجعي اسمك واختاري الدولة واكتبي رقم واتساب المحلي. تقدري تعدّلي البيانات هنا قبل ما تضغطي التالي.';
-    for (const current of [identity, about, work]) {
+    for (const current of [identity, about, work, socials]) {
       current.popover.onNextClick = () => {
         const invalid = document.querySelector(current.element).querySelector(':invalid');
         if (invalid) return invalid.reportValidity();
@@ -218,18 +219,20 @@
     save.popover.description = 'هنحفظ اللي كتبتيه ونكمّل مع بعض عند أول فيديو.';
     save.popover.nextBtnText = 'حفظ ومتابعة';
     save.popover.onNextClick = () => profile.requestSubmit();
-    video.element = '#uploadSample';
-    video.popover.description = 'اختاري فيديو من تصويرك واضغطي رفع الفيديو. تقدري كمان ترفعيه بعدين من نماذج شغلي.';
-    video.popover.nextBtnText = 'هرفعه بعدين';
-    video.popover.onNextClick = () => {
-      if (upload.elements.video.files.length) upload.requestSubmit(upload.querySelector('[name=upload]'));
-      else guide.moveNext();
-    };
+    if (upload) {
+      video.element = '#uploadSample';
+      video.popover.description = 'اختاري فيديو من تصويرك واضغطي رفع الفيديو. تقدري تضيفي لحد ٣ فيديوهات. تقدري كمان ترفعيه بعدين من نماذج شغلي.';
+      video.popover.nextBtnText = 'هرفعه بعدين';
+      video.popover.onNextClick = () => {
+        if (upload.elements.video.files.length) upload.requestSubmit(upload.querySelector('[name=upload]'));
+        else guide.moveNext();
+      };
+    }
     step('.profileHeading','بياناتك اتحفظت',root.querySelector('progress').value === root.querySelector('progress').max
       ? 'كمّلتي البروفايل. تعالي نشوف إزاي تقدّمي على حملة وتردّي على دعوة.'
       : 'تقدري تكمّلي باقي الخطوات في أي وقت من الملف الشخصي.');
     steps.at(-1).popover.onNextClick = () => location.assign('/panel/?guide=choose');
-    for (const form of [profile, upload]) {
+    for (const form of [profile, upload].filter(Boolean)) {
       form.addEventListener('submit', () => {
         if (!guide.isActive()) return;
         const marker = document.createElement('input');
@@ -246,7 +249,7 @@
     prevBtnText:'السابق', doneBtnText:onboarding?(creator?'الحملات والدعوات':'حفظ ومتابعة'):'تمام', popoverClass:'tallaGuide',
     stageRadius:15, stagePadding:5, overlayOpacity:.48,
     onPopoverRender: pop => {
-      if (creator && onboarding && guide.getActiveIndex() === 4) {
+      if (creator && upload && onboarding && steps[guide.getActiveIndex()]?.element === '#uploadSample') {
         const updateLabel = () => pop.nextButton.textContent = upload.elements.video.files.length ? 'رفع ومتابعة' : 'هرفعه بعدين';
         upload.elements.video.onchange = updateLabel;
         updateLabel();
@@ -282,6 +285,6 @@
     try {localStorage.setItem('talla:guide:1:' + root.dataset.user + ':home','seen')} catch {}
     const error = profile.querySelector('.errorlist')?.closest('fieldset');
     const correction = steps.findIndex(step => step.element === '#' + error?.id);
-    start({start:0, video:4, finish:5, correct:Math.max(0,correction)}[onboarding]);
+    start({start:0, video:steps.length-2, finish:steps.length-1, correct:Math.max(0,correction)}[onboarding]);
   } else if (replay || (!showingAcceptance && first && !editing && root.querySelector('progress'))) start();
 })();

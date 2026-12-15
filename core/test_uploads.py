@@ -143,3 +143,93 @@ class UploadTests(TransactionTestCase):
         self.brand.photo = photo()
         self.brand.save()
         self.assertFalse(shared.storage.exists(shared.name))
+
+    def test_three_video_limit_and_replacement(self):
+        self.client.force_login(self.creator.user)
+        path = "/panel/profile/"
+        for _ in range(4):
+            self.client.post(path, {"upload": "1", "video": video()})
+        self.assertEqual(self.creator.clip_set.count(), 3)
+        page = self.client.get(path)
+        self.assertNotContains(page, "id=uploadSample")
+        self.assertContains(page, "name=replace_clip", count=3)
+        clip = self.creator.clip_set.first()
+        before = clip.video.name
+        self.client.post(path, {"replace_clip": clip.pk, "video": video()})
+        clip.refresh_from_db()
+        self.assertNotEqual(clip.video.name, before)
+        self.assertEqual(self.creator.clip_set.count(), 3)
+        self.client.post(path, {"clip": clip.pk})
+        self.assertContains(self.client.get(path), "id=uploadSample")
+        self.client.post(path, {"upload": "1", "video": video()})
+        self.assertEqual(self.creator.clip_set.count(), 3)
+
+    def test_concurrent_last_slot(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+
+        for _ in range(2):
+            Clip.objects.create(creator=self.creator, video=video())
+        barrier = Barrier(2)
+
+        def add():
+            try:
+                barrier.wait(timeout=10)
+                return Clip.add_sample(self.creator, video()) is not None
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda _: add(), range(2)))
+        self.assertEqual(sum(results), 1)
+        self.assertEqual(self.creator.clip_set.count(), 3)
+
+    def test_social_links_for_creator(self):
+        self.client.force_login(self.creator.user)
+        path = "/panel/profile/"
+        fields = dict(
+            name="Creator",
+            phone=self.creator.phone,
+            category=1,
+            experience="new",
+            city="القاهرة",
+            instagram="@studio",
+            tiktok="@demo",
+            youtube="youtube.com/@artist?si=extra",
+            facebook="https://www.facebook.com/profile.php?id=123",
+        )
+        self.client.post(path, fields)
+        self.creator.refresh_from_db()
+        self.assertEqual(
+            self.creator.social_links["instagram"], "https://www.instagram.com/studio"
+        )
+        self.assertEqual(
+            self.creator.social_links["youtube"], "https://youtube.com/@artist"
+        )
+        self.assertEqual(
+            self.creator.social_links["tiktok"], "https://www.tiktok.com/@demo"
+        )
+        self.assertEqual(self.creator.social_links["facebook"], fields["facebook"])
+        bad = self.client.post(
+            path, dict(fields, instagram="https://instagram.com.example.org/test")
+        )
+        self.assertTrue(bad.context["form"].errors.get("instagram"))
+        self.client.force_login(self.brand.user)
+        self.assertContains(
+            self.client.get(f"/panel/person/{self.creator.pk}/"),
+            "https://www.instagram.com/studio",
+        )
+        self.client.force_login(self.creator.user)
+        self.client.post(path, dict(fields, instagram=""))
+        self.creator.refresh_from_db()
+        self.assertNotIn("instagram", self.creator.social_links)
+
+    def test_video_boundary(self):
+        from django.test import RequestFactory
+        from .views import editor
+
+        for size, valid in [(200 * 1024**2, True), (200 * 1024**2 + 1, False)]:
+            request = RequestFactory().post("/", {"video": video()})
+            request.FILES["video"].size = size
+            self.assertEqual(editor(request, Clip, "video").is_valid(), valid)

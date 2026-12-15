@@ -83,6 +83,7 @@ class PortfolioMedia(models.Model):
 
 class Profile(PortfolioMedia):
     verified = models.BooleanField(default=False)
+    social_links = models.JSONField(default=dict, blank=True)
     media_field = "photo"
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     role = models.CharField(
@@ -249,6 +250,18 @@ class Deal(models.Model):
 
 
 class Clip(PortfolioMedia):
+    MAX_PER_CREATOR = 3
+    MAX_BYTES = 200 * 1024 * 1024
+
+    @classmethod
+    @transaction.atomic
+    def add_sample(cls, creator, video):
+        # Serialize concurrent uploads for this creator before writing the file.
+        Profile.objects.select_for_update().only("pk").get(pk=creator.pk)
+        if cls.objects.filter(creator=creator).count() >= cls.MAX_PER_CREATOR:
+            return None
+        return cls.objects.create(creator=creator, video=video)
+
     processed_name = models.CharField(max_length=160, blank=True)
     media_field = "video"
     creator = models.ForeignKey(Profile, on_delete=models.CASCADE)

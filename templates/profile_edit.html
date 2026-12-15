@@ -7,6 +7,7 @@
 {% for field in form %}
 {% if field.name == 'photo' %}</fieldset><fieldset id=about><legend>{% if c %}عرّفي البراندات بنفسك{% else %}هوية البراند{% endif %}</legend>{% endif %}
 {% if field.name == 'city' %}</fieldset><fieldset id=work><legend>تفاصيل شغلك</legend>{% endif %}
+{% if field.name == 'instagram' %}</fieldset><fieldset id=socials><legend>حسابات السوشيال ميديا <small>اختياري</small></legend><small class=socialHelp>ضيفي رابط حسابك أو اسم المستخدم مع @. الروابط هتظهر للبراندات اللي بتشوف بروفايلك قبل قبول التعاون.</small>{% endif %}
 <div class="entry entry-{{ field.name }}">{{ field.label_tag }}{{ field }}{{ field.errors }}
 {% if field.name == 'photo' %}<small>JPG أو PNG أو WebP حتى ٥ ميجا. {{ field.help_text }}</small>{% elif field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>
 {% endfor %}
@@ -14,16 +15,18 @@
 <div class=quick><button class="btn primary" id=saveProfile>حفظ التغييرات</button>
 {% if c %}<a class="btn secondary" href="#portfolio">نماذج شغلي ↓</a>{% else %}{% if not onboarding %}<a class="btn secondary" href="/panel/people/">اكتشف المواهب</a>{% endif %}{% endif %}</div>
 </form>
-{% if c %}<section class="panel form" id=portfolio><h3>نماذج شغلي</h3>
+{% if c %}<section class="panel form" id=portfolio><div class=bar id=sampleCount><h3>نماذج شغلي</h3><span class="tag">{{ clips|length }} من {{ clip_limit }} فيديوهات</span></div>
+{% if clips|length < clip_limit %}
 <p>اختاري فيديو من تصويرك يوضّح أسلوبك. احفظي تغييرات البروفايل قبل رفع الفيديو.</p>
-<h4>إضافة فيديو جديد</h4><form id=uploadSample method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٥٠ ميجا<input type=file name=video accept="video/mp4,video/webm" required></label><button class="btn primary" name=upload>رفع الفيديو</button></form>
+<h4>إضافة فيديو جديد</h4><form id=uploadSample method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٢٠٠ ميجا<input type=file data-max="{{ max_video_bytes }}" name=video accept="video/mp4,video/webm" required></label><button class="btn primary" name=upload>رفع الفيديو</button></form>
+{% else %}<p id=sampleLimit>وصلتي للحد الأقصى. تقدري تستبدلي أي فيديو، أو تحذفي واحد علشان تضيفي فيديو جديد.</p>{% endif %}
 <div class=filmGrid>{% for clip in clips %}
 <article class=sample>
 <video controls preload=metadata playsinline src="/files/clip/{{ clip.pk }}/"></video>
 <small>{{ clip.play_count }} مشاهدة{% if not clip.visible %} · مخفي{% endif %}</small><details><summary>استبدال الفيديو ده</summary>
 <form method=post enctype="multipart/form-data">{% csrf_token %}
 <input type=hidden name=replace_clip value="{{ clip.pk }}">
-<label>اختاري فيديو بديل بصيغة MP4 أو WebM حتى ٥٠ ميجا<input type=file name=video accept="video/mp4,video/webm" required></label>
+<label>اختاري فيديو بديل بصيغة MP4 أو WebM حتى ٢٠٠ ميجا<input type=file data-max="{{ max_video_bytes }}" name=video accept="video/mp4,video/webm" required></label>
 <p>بعد نجاح الرفع، الفيديو القديم هيتحذف نهائيًا. باقي الفيديوهات هتفضل زي ما هي.</p>
 <button class="btn primary">تأكيد الاستبدال</button></form></details>
 <form method=post onsubmit="return confirm('حذف الفيديو ده نهائيًا؟')">{% csrf_token %}<button class=text name=clip value="{{ clip.pk }}">حذف الفيديو</button></form>

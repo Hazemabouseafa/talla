@@ -1,0 +1,16 @@
+<form method="post" class="panel bulkList" id="activateCreators">
+{% csrf_token %}
+<div class="bulkBar">
+  <div><strong>تفعيل صانعات المحتوى</strong><small>{{ people|length }} حساب في النتائج · الحسابات النشطة مش هتتغيّر</small></div>
+  <label><input id="allCreators" type="checkbox"> تحديد الكل في النتائج</label>
+  <button type="button" class="btn primary" id="reviewActivation" disabled>تفعيل المحددات (<span>0</span>)</button>
+</div>
+<label class="includeInactive"><input type="checkbox" name="include_inactive" value="yes"> السماح بتحديد الحسابات الموقوفة والمخفية كمان</label>
+{% include 'people.html' with bulk=True %}
+<dialog id="activationDialog" aria-labelledby="activateTitle">
+  <h3 id="activateTitle">تأكيد تفعيل الحسابات</h3>
+  <p id="activationSummary"></p>
+  <p>كل صانعة محتوى هيوصلها إشعار وتقدر تبدأ التقديم على الحملات. شارة التوثيق منفصلة.</p>
+  <div class="quick"><button class="btn primary" type="submit" name="confirm_activation" value="yes">تأكيد التفعيل</button><button type="button" class="btn secondary" id="cancelActivation" autofocus>رجوع</button></div>
+</dialog>
+</form>

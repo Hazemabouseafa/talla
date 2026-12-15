@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 from .google import enabled, google_context, owner
 from .governorates import GOVERNORATES, GovernorateField, GovernorateFilter
 from .phones import PhoneField
+from .social import NETWORKS, SocialLink
 from .models import (
     CATEGORIES,
     STATES,
@@ -231,6 +232,55 @@ def actions(p, x):
     return []
 
 
+@transaction.atomic
+def activate_creators(r, filtered):
+    check(admin(r.user) and r.POST.get("confirm_activation") == "yes")
+    allowed = {"pending"}
+    if r.POST.get("include_inactive") == "yes":
+        allowed.update(("hidden", "blocked"))
+    requested = {}
+    for item in r.POST.getlist("creator_selection"):
+        status, _, number = item.partition(":")
+        if (
+            status in allowed
+            and number.isascii()
+            and number.isdigit()
+            and len(number) < 19
+        ):
+            requested[int(number)] = status
+    rows = (
+        filtered.filter(role="creator", pk__in=requested, state__in=allowed)
+        .order_by("pk")
+        .select_for_update()
+    )
+    ids = [
+        pk for pk, state in rows.values_list("pk", "state") if requested[pk] == state
+    ]
+    if ids:
+        Profile.objects.filter(pk__in=ids).update(state="active")
+        Event.objects.bulk_create(
+            [
+                Event(
+                    actor=r.user,
+                    target_id=pk,
+                    kind="notice",
+                    title="تم تفعيل حسابك على طلّة",
+                    message="تقدري دلوقتي تقدّمي على الحملات وتستقبلي دعوات البراندات.",
+                )
+                for pk in ids
+            ]
+        )
+        event(
+            r,
+            f"تفعيل جماعي • {len(ids)} حساب",
+            message=", ".join(str(pk) for pk in ids),
+        )
+        messages.success(r, f"تم تفعيل {len(ids)} حساب وإرسال إشعار لكل صانعة محتوى.")
+    else:
+        messages.info(r, "مفيش حسابات مطابقة محتاجة تفعيل.")
+    return redirect(r.get_full_path())
+
+
 def with_scores(qs):
     return qs.annotate(
         score=models.Avg("ratings__stars"), score_count=models.Count("ratings")
@@ -381,7 +431,7 @@ LABELS = dict(
     delivery="تاريخ التسليم",
     deadline="آخر يوم للتقديم",
     kind="نوع المحتوى",
-    video="فيديو MP4 أو WebM بحد أقصى ٥٠ ميجا",
+    video="فيديو MP4 أو WebM بحد أقصى ٢٠٠ ميجا",
     four="سعر ٤ شهور",
     annual="سعر سنة",
     headline="العنوان الرئيسي",
@@ -405,6 +455,9 @@ def editor(r, model, fields, obj=None, *, default_city=""):
     f = form(r.POST or None, r.FILES or None, instance=obj)
     if model is Profile and "city" in f.fields:
         f.fields["city"] = GovernorateField(obj.city if obj else "")
+        for key in NETWORKS:
+            f.fields[key] = SocialLink(key)
+            f.initial[key] = obj.social_links.get(key, "") if obj else ""
     if model is Campaign and "city" in f.fields:
         f.fields["city"] = GovernorateField(
             obj.city if obj else default_city, empty="كل المحافظات"
@@ -422,9 +475,25 @@ def editor(r, model, fields, obj=None, *, default_city=""):
             attrs={"accept": "image/png,image/jpeg,image/webp"}
         )
     if f.is_valid():
+        if model is Profile and "instagram" in f.fields:
+            links = dict(f.instance.social_links)
+            for key in NETWORKS:
+                if key in r.POST:
+                    if f.cleaned_data[key]:
+                        links[key] = f.cleaned_data[key]
+                    else:
+                        links.pop(key, None)
+            f.instance.social_links = links
         for k in ["photo", "video"]:
-            if k in r.FILES and r.FILES[k].size > (50 if k == "video" else 5) * 1024**2:
-                f.add_error(k, "حجم الملف أكبر من المسموح.")
+            if k in r.FILES and r.FILES[k].size > (
+                Clip.MAX_BYTES if k == "video" else 5 * 1024**2
+            ):
+                f.add_error(
+                    k,
+                    "حجم الفيديو أكبر من ٢٠٠ ميجا."
+                    if k == "video"
+                    else "حجم الصورة أكبر من ٥ ميجا.",
+                )
         if (
             "photo" in r.FILES
             and f.cleaned_data.get("photo")
@@ -813,7 +882,14 @@ def dashboard(r, page="", pk=None):
                 a = a.filter(**{k: r.GET[k]})
         if r.GET.get("price", "").isdigit() and len(r.GET["price"]) < 11:
             a = a.filter(price__lte=int(r.GET["price"]))
-        return show(people=with_scores(a), location=location)
+        if post:
+            check(manager and page == "people")
+            return activate_creators(r, a)
+        return show(
+            people=with_scores(a),
+            location=location,
+            profile_states=Profile._meta.get_field("state").choices,
+        )
     if page in ("profile", "person"):
         if c and page == "person" and pk != p.pk:
             messages.info(r, "تصفح حسابات صانعات المحتوى متاح للبراندات.")
@@ -903,9 +979,12 @@ def dashboard(r, page="", pk=None):
                         replacement.processed_name = ""
                         replacement.save(update_fields=["video", "processed_name"])
                         return back(r, "profile/#portfolio", "تم استبدال الفيديو")
-                    v = vf.save(commit=False)
-                    v.creator = p
-                    v.save()
+                    if Clip.add_sample(p, vf.cleaned_data["video"]) is None:
+                        messages.info(
+                            r,
+                            "وصلتي للحد الأقصى. استبدلي فيديو أو احذفي واحد قبل إضافة فيديو جديد.",
+                        )
+                        return redirect("/panel/profile/#portfolio")
                     if onboarding:
                         r.session["creator_guide"] = "finish"
                     return back(r, "profile/", "تم رفع الفيديو")
@@ -932,6 +1011,13 @@ def dashboard(r, page="", pk=None):
         return show(
             person=with_scores(Profile.objects.filter(pk=o.pk)).get(),
             insights=insights(o) if o.role == "creator" and editing else None,
+            social_links=[
+                (label, o.social_links[key])
+                for key, (label, _, _) in NETWORKS.items()
+                if o.social_links.get(key)
+            ],
+            max_video_bytes=Clip.MAX_BYTES,
+            clip_limit=Clip.MAX_PER_CREATOR,
             onboarding=onboarding,
             form=form,
             clips=o.clip_set.annotate(play_count=models.Count("plays"))
