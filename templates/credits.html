@@ -1,6 +1,6 @@
 {% if manager %}
 <section class="panel form">
-<div class=bar><h3>باقات التواصل</h3><a class=text href="/panel/plans/#prices">الحدود والشات وهدية التوثيق ←</a></div>
+<div class=bar><h3>باقات التواصل</h3><a class=text href="/panel/plans/#prices">الحدود وهدية التوثيق ←</a></div>
 <p>لعمل خصم، أضف باقة بالسعر المخفض وكود العرض. هتظهر بس للي يدخل الكود. إلغاء «متاحة للشراء» بيوقف البيع ويحافظ على الأرصدة والطلبات السابقة.</p>
 {% for pack in packforms %}<form method=post class="creditLine">{% csrf_token %}
 {% for field in pack %}<label>{{ field.label }}{{ field.as_widget }}</label>{% endfor %}

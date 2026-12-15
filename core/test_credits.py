@@ -72,24 +72,71 @@ class Credits(TestCase):
         self.assertEqual(other.status, 3)
         self.assertEqual(self.b.ledger.count(), 2)
 
-    def test_chat(self):
-        self.client.post(self.url, {"chat": "٠١٠٠١٢٣٤٥٦٧"})
-        self.assertFalse(Chat.objects.exists())
-        self.client.post(self.url, {"chat": "hello"})
-        self.client.force_login(self.c.user)
-        self.assertContains(self.client.get(self.url), "hello")
-        self.assertContains(self.client.get("/panel/inbox/"), self.url)
-        outsider = Profile.objects.create(
-            role="brand", name="other", user=User.objects.create_user("other")
+    def test_no_chat(self):
+        Chat.objects.create(sender=self.b, deal=self.x, body="private archive")
+        self.assertEqual(self.client.get("/panel/inbox/").status_code, 404)
+        self.assertEqual(self.client.get(self.url + "?thread=1").status_code, 404)
+        self.assertNotContains(self.client.get(self.url), "private archive")
+        self.assertEqual(
+            self.client.post(self.url, dict(chat="hello")).status_code, 403
         )
-        self.client.force_login(outsider.user)
-        self.assertEqual(self.client.get(self.url).status_code, 404)
-        self.client.force_login(self.owner)
-        self.client.post(self.url, {"hide": Chat.objects.get().pk})
-        self.client.post(self.url, {"mute": 1})
+        self.assertEqual(Chat.objects.count(), 1)
+
+    def test_rounds(self):
+        from datetime import timedelta
+
+        path = self.url
+        date = timezone.localdate() + timedelta(days=3)
+        self.client.post(path, dict(status=6, counter=250, videos=3, delivery=date))
+        v = self.x.offers.latest("pk")
+        self.assertEqual(v.total, 750)
+        self.assertContains(self.client.get("/panel/offers/"), "750")
+        self.assertEqual(
+            self.client.post(path, dict(status=3, version=v.pk)).status_code, 403
+        )
         self.client.force_login(self.c.user)
-        self.assertNotContains(self.client.get(self.url), "hello")
-        self.assertEqual(self.client.post(self.url, {"chat": "again"}).status_code, 403)
+        self.client.post(path, dict(status=6, counter=300, version=v.pk))
+        last = self.x.offers.latest("pk")
+        self.assertEqual(last.total, 900)
+        self.assertEqual(last.delivery, date)
+        self.client.force_login(self.b.user)
+        self.client.post(path, dict(status=3, version=v.pk))
+        self.x.refresh_from_db()
+        self.assertEqual(self.x.status, 6)
+        self.client.post(path, dict(status=3, version=last.pk))
+        self.x.refresh_from_db()
+        self.assertEqual(self.x.status, 7)
+        Campaign.objects.update(price=500)
+        self.assertContains(self.client.get(path), "900 جنيه")
+        self.assertEqual(
+            self.client.post(path, dict(status=6, counter=700)).status_code, 403
+        )
+
+    def test_decline_and_limits(self):
+        Site.objects.update(rounds=1, change_price=False, reasons="غير مناسب")
+        self.client.post(self.url, dict(status=6, counter=66, videos=99))
+        self.assertEqual(self.x.offers.count(), 1)
+        self.client.post(self.url, dict(status=6, counter=66, videos=2))
+        latest = self.x.offers.latest("pk")
+        self.assertEqual(latest.price, self.camp.price)
+        self.client.force_login(self.c.user)
+        self.assertEqual(
+            self.client.post(
+                self.url, dict(status=6, version=latest.pk, videos=1)
+            ).status_code,
+            403,
+        )
+        self.client.post(
+            self.url, dict(status=4, version=latest.pk, reason="random text")
+        )
+        self.x.refresh_from_db()
+        self.assertEqual(self.x.status, 6)
+        self.client.post(
+            self.url, dict(status=4, version=latest.pk, reason="غير مناسب")
+        )
+        self.x.refresh_from_db()
+        self.assertEqual(self.x.status, 4)
+        self.assertEqual(self.x.rejected_for, "غير مناسب")
 
     def test_moderation_rules(self):
         from .moderation import detect
@@ -118,61 +165,46 @@ class Credits(TestCase):
         ]:
             self.assertFalse(detect(text, ["2000 جنيه"], ""), text)
 
-    def test_chat_escalation(self):
-        from .models import ChatGuard, ChatIncident, Event, Entry
-        from datetime import timedelta
+    def test_creator_can_propose_once_before_brand_replies(self):
+        self.client.force_login(self.c.user)
+        self.client.post(self.url, dict(status=6, counter=700))
+        latest = self.x.offers.latest("pk")
+        self.assertEqual(latest.price, 700)
+        self.assertEqual(
+            self.client.post(
+                self.url, dict(status=6, counter=800, version=latest.pk)
+            ).status_code,
+            403,
+        )
+        self.client.force_login(self.b.user)
+        self.client.post(self.url, dict(status=3, version=latest.pk))
+        self.x.refresh_from_db()
+        self.assertEqual(self.x.status, 7)
 
-        for body in ["010", "123", "45678", "@name", "wa.me/123", "hello"]:
-            self.client.post(self.url, dict(chat=body))
-        g = ChatGuard.objects.get()
-        self.assertEqual(Chat.objects.count(), 2)
-        self.assertTrue(g.restricted)
-        self.assertEqual(ChatIncident.objects.count(), 3)
-        self.assertTrue(Event.objects.filter(kind="report", actor=self.b.user).exists())
-        self.assertNotContains(self.client.get(self.url), "name=chat")
-        g.until = timezone.now() - timedelta(hours=1)
-        g.save()
-        for body in ["hello", "@name", "@name", "@name"]:
-            self.client.post(self.url, dict(chat=body))
-        g.refresh_from_db()
-        self.assertTrue(g.review)
-        self.assertEqual(Chat.objects.count(), 3)
-        Entry.objects.create(brand=self.b, creator=self.c, delta=0, reason="test")
-        self.client.post(self.url, dict(chat="01012345678"))
-        self.assertEqual(Chat.objects.count(), 4)
+    def test_admin_controls(self):
         self.assertEqual(self.client.get("/panel/moderation/").status_code, 404)
         self.client.force_login(self.owner)
-        self.assertContains(
-            self.client.get("/panel/moderation/?blocked=1"), "مراجعة يدوية"
-        )
-        self.client.post(
-            "/panel/moderation/",
-            dict(member=self.b.pk, mode="reset", reason="reviewed"),
-        )
-        g.refresh_from_db()
-        self.assertFalse(g.restricted)
-        self.assertEqual(g.bans, 0)
-        self.assertEqual(g.incidents.count(), 7)
-
-    def test_custom_block(self):
-        self.client.force_login(self.owner)
+        self.assertContains(self.client.get("/panel/moderation/"), 'name="rounds"')
         self.client.post(
             "/panel/moderation/",
             dict(
                 save_rules=1,
+                rounds=4,
+                video_limit=3,
+                reasons="رفض",
                 filter_chat="on",
                 strike_limit=1,
                 ban_hours=2,
-                review_limit=3,
+                review_limit=2,
                 blocked_terms="customword",
             ),
         )
-        self.client.force_login(self.c.user)
-        self.client.post(self.url, dict(chat="customWORD"))
-        self.assertTrue(self.c.chatguard.restricted)
+        self.assertFalse(Site.objects.get().negotiate)
         self.client.force_login(self.b.user)
-        self.client.post(self.url, dict(chat="1500 جنيه"))
-        self.assertEqual(Chat.objects.count(), 1)
+        self.assertNotContains(self.client.get(self.url), "name=counter")
+        self.assertEqual(
+            self.client.post(self.url, dict(status=6, counter=400)).status_code, 403
+        )
 
     def test_pay(self):
         with TemporaryDirectory() as tmp, self.settings(MEDIA_ROOT=tmp):
@@ -307,7 +339,7 @@ class Credits(TestCase):
         self.client.post(
             "/panel/plans/", dict(hours=24, welcome=2, daily=10, live_limit=2)
         )
-        self.assertFalse(Site.objects.get().chatting)
+        self.assertEqual(Site.objects.get().hours, 24)
         self.client.force_login(self.b.user)
         self.assertNotContains(self.client.get("/panel/plans/"), "SPECIAL")
         self.assertContains(self.client.get("/panel/plans/?code=special"), "123 جنيه")

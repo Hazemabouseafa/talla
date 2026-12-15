@@ -35,25 +35,12 @@ if(notice){
   window.addEventListener('focus',checkPayments)
 }
 
-;(() => {
-  const box=document.querySelector('#chat .messagesList')
-  if(!box)return
-  box.scrollTop=box.scrollHeight
-  const url=new URL(location.href)
-  url.searchParams.set('thread','1')
-  async function refresh(){
-    try {
-      if(document.hidden)return
-      const response=await fetch(url,{cache:'no-store'})
-      if(!response.ok || response.redirected)return
-      const doc=new DOMParser().parseFromString(await response.text(),'text/html')
-      const fresh=doc.querySelector('.messagesList')
-      if(fresh && fresh.innerHTML!==box.innerHTML){
-        const follow=box.scrollHeight-box.scrollTop-box.clientHeight<50
-        box.replaceChildren(...fresh.childNodes)
-        if(follow)box.scrollTop=box.scrollHeight
-      }
-    }catch{}finally{setTimeout(refresh,8000)}
-  }
-  setTimeout(refresh,8000)
-})()
+const offerSum=document.querySelector('#offerSum')
+if(offerSum){
+  const fields=offerSum.closest('form').elements
+  offerSum.closest('form').addEventListener('input',()=>{
+    const unit=fields.counter?.value ?? offerSum.dataset.unit
+    const count=fields.videos?.value ?? offerSum.dataset.count
+    offerSum.textContent=unit && count ? String(Number(unit)*Number(count)) : '—'
+  })
+}

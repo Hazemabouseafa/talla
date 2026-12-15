@@ -17,6 +17,13 @@ class Rules(forms.ModelForm):
     class Meta:
         model = Site
         fields = (
+            "negotiate",
+            "change_price",
+            "change_delivery",
+            "change_videos",
+            "rounds",
+            "video_limit",
+            "reasons",
             "filter_chat",
             "strike_limit",
             "ban_hours",
@@ -24,6 +31,20 @@ class Rules(forms.ModelForm):
             "blocked_terms",
         )
         widgets = {"blocked_terms": forms.Textarea(attrs={"rows": 4})}
+
+    def clean_reasons(self):
+        lines = list(
+            dict.fromkeys(
+                v.strip()
+                for v in self.cleaned_data["reasons"].splitlines()
+                if v.strip()
+            )
+        )
+        if not lines or any(len(v) > 120 for v in lines):
+            raise forms.ValidationError(
+                "اكتب سبب واحد على الأقل، بحد أقصى ١٢٠ حرف للسبب."
+            )
+        return "\n".join(lines)
 
     def clean_ban_hours(self):
         hours = self.cleaned_data["ban_hours"]
@@ -141,17 +162,6 @@ def public_attempt(r, cfg, source, reason):
             escalate(r, p, None, cfg, g, source + " • " + reason)
 
 
-def restricted(p, x, cfg):
-    if not cfg.filter_chat or not p or x.status == 3:
-        return None
-    guard = ChatGuard.objects.filter(member=p).first()
-    if guard and guard.restricted:
-        from .credits import connected
-
-        if not connected(x):
-            return guard
-
-
 def record(g, actor, reason, action, deal=None):
     ChatIncident.objects.create(
         guard=g, actor=actor, deal=deal, reason=reason, action=action
@@ -159,27 +169,6 @@ def record(g, actor, reason, action, deal=None):
     Event.objects.create(
         actor=actor, target=g.member, kind="notice", title=action, message=reason
     )
-
-
-def blocked(r, p, x, body, cfg):
-    # Caller holds the deal lock. Serialize escalations across the sender's deals.
-    Profile.objects.select_for_update().get(pk=p.pk)
-    g = ChatGuard.objects.select_for_update().filter(member=p).first()
-    if g and g.restricted:
-        messages.error(
-            r, "الإرسال موقوف للمراجعة." if g.review else "الإرسال موقوف مؤقتًا."
-        )
-        return True
-    previous = (
-        x.chat_set.filter(sender=p, created__gte=timezone.now() - timedelta(minutes=10))
-        .order_by("-pk")
-        .values_list("body", flat=True)[:14]
-    )
-    reason = detect(body, previous, cfg.blocked_terms)
-    if not reason:
-        return False
-    escalate(r, p, x, cfg, g, reason)
-    return True
 
 
 def escalate(r, p, x, cfg, g, reason):
@@ -195,25 +184,20 @@ def escalate(r, p, x, cfg, g, reason):
         action = (
             "إيقاف لحين مراجعة الإدارة"
             if g.review
-            else f"حظر الشات لمدة {cfg.ban_hours} ساعة"
+            else f"إيقاف العروض المعدلة لمدة {cfg.ban_hours} ساعة"
         )
         location = f"طلب {x.pk} • " if x else ""
         Event.objects.create(
             actor=r.user,
             kind="report",
             title=action,
-            message=f"{action} • {location}{reason} • راجع إدارة الشات",
+            message=f"{action} • {location}{reason} • راجع إدارة التفاوض",
         )
     g.save()
     record(g, r.user, reason, action, x)
     messages.error(
         r,
-        action
-        + (
-            " — الرسالة ما اتبعتتش. اتفقوا على تفاصيل الشغل والأجر هنا مجانًا. تبادل بيانات التواصل متاح بعد فتح التواصل من طلة."
-            if x
-            else " — احذف بيانات التواصل والكلمات الممنوعة من النص وحاول تاني."
-        ),
+        action + " — احذف بيانات التواصل والكلمات الممنوعة من النص وحاول تاني.",
     )
     return True
 
@@ -227,9 +211,9 @@ def panel(r, cfg, show):
             if rules.is_valid():
                 rules.instance.save(update_fields=rules.Meta.fields)
                 Event.objects.create(
-                    actor=r.user, kind="log", title="تعديل قواعد الشات"
+                    actor=r.user, kind="log", title="تعديل قواعد التفاوض والفلتر"
                 )
-                messages.success(r, "اتحفظت قواعد الشات.")
+                messages.success(r, "اتحفظت إعدادات التفاوض والفلتر.")
                 return redirect(r.path)
         else:
             member = get_object_or_404(

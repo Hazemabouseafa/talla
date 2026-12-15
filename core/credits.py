@@ -1,12 +1,10 @@
 from django import forms
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
-from .models import Entry, Pack, Profile, Chat, Event, Deal
-from . import moderation
+from .models import Entry, Pack, Profile, Event, Deal
 
 
 def balance(p):
@@ -59,7 +57,7 @@ def unlock(r, p, pk):
         or not brand.phone
         or not x.creator.phone
         or x.campaign.state != "published"
-        or x.campaign.delivery < timezone.localdate()
+        or x.offers.latest("pk").delivery < timezone.localdate()
     ):
         messages.error(r, "التعاون غير متاح حاليًا.")
         return redirect(r.path)
@@ -87,52 +85,6 @@ def unlock(r, p, pk):
         title="تم فتح التواصل • " + x.campaign.title,
     )
     return redirect(r.path)
-
-
-@transaction.atomic
-def chat_action(r, p, pk, manager, cfg):
-    x = get_object_or_404(Deal.objects.select_for_update(), pk=pk)
-    if manager:
-        if "mute" in r.POST:
-            x.muted = not x.muted
-            x.save(update_fields=["muted"])
-        else:
-            m = get_object_or_404(Chat, deal=x, pk=r.POST.get("hide"))
-            m.hidden = not m.hidden
-            m.save(update_fields=["hidden"])
-        Event.objects.create(actor=r.user, title=f"إشراف على المحادثة {pk}", kind="log")
-    else:
-        if (
-            not cfg.chatting
-            or x.muted
-            or x.status in (4, 5)
-            or x.completed
-            or p not in (x.creator, x.campaign.brand)
-            or x.creator.state != "active"
-            or x.campaign.brand.state != "active"
-        ):
-            raise PermissionDenied
-        body = r.POST.get("chat", "").strip()
-        if not 0 < len(body) <= 1000:
-            messages.error(r, "اكتب رسالة من ١ إلى ١٠٠٠ حرف.")
-        elif (
-            cfg.filter_chat
-            and x.status != 3
-            and not connected(x)
-            and moderation.blocked(r, p, x, body, cfg)
-        ):
-            return redirect(r.path + "#chat")
-        else:
-            Chat.objects.create(deal=x, sender=p, body=body)
-            peer = x.creator if p == x.campaign.brand else x.campaign.brand
-            Event.objects.create(
-                actor=r.user,
-                target=peer,
-                kind="notice",
-                title="رسالة جديدة • " + x.campaign.title,
-                message=f"افتح المحادثات • طلب {pk}",
-            )
-    return redirect(r.path + "#chat")
 
 
 class PackForm(forms.ModelForm):

@@ -82,10 +82,10 @@
 .creditLine label{min-width:0;font-size:13px}
 .creditLine input[type=checkbox]{width:20px;height:20px;accent-color:#7035dc}
 #app .prices{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
-#chat{padding:22px 0 6px;border-top:1px solid #ece8f3;margin-top:22px;scroll-margin-top:72px}
-.messagesList{display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:min(54vh,460px);padding:14px 4px;margin:12px 0}
-.bubble{padding:10px 15px;background:#f3f3f8;align-self:end;border-radius:16px 16px 16px 4px;max-width:86%;overflow-wrap:anywhere;white-space:pre-wrap}
-.bubble.mine{align-self:start;background:#efe6ff;color:#422179;border-radius:16px 16px 4px 16px}
-#chat .flex{flex-wrap:nowrap}
-#chat input{min-width:0;width:0;flex:1}
-#chat .bar{flex-wrap:wrap}
+
+.termsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:14px;margin:16px 0}
+.termsGrid small,.termsGrid b{display:block}
+.offerForm,.offerTerms details{border-top:1px solid #e9e2f4;padding:14px 0;margin-top:12px}
+.offerForm summary,.offerTerms summary{color:#6030b2;font-weight:700;cursor:pointer}
+.offerForm form{margin-top:14px;display:grid;gap:12px}
+.offerForm input,.offerForm select{width:100%;min-width:0;max-width:100%}

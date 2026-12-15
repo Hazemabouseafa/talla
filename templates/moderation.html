@@ -1,9 +1,10 @@
 <section class="panel form">
-<div class=bar><h3>قواعد الشات</h3><span class=tag>{% if site.filter_chat %}الفلتر شغّال{% else %}الفلتر متوقف{% endif %}</span></div>
-<p>الفلتر بيشمل البروفايلات والحملات والدعوات وملاحظات الأجر، وبيحسب محاولة واحدة لكل نموذج مخالف. في الشات قبل فتح التواصل، بنمنع أرقام الموبايل والروابط وحسابات السوشيال. بنراجع آخر ١٤ رسالة لنفس المرسل في الطلب خلال ١٠ دقايق عشان نكتشف الأرقام المتقسمة.</p>
-<details {% if rules.errors %}open{% endif %}><summary>تعديل الفلتر والعقوبات</summary>
+<div class=bar><h3>التفاوض والفلتر</h3><span class=tag>{% if site.filter_chat %}الفلتر شغّال{% else %}الفلتر متوقف{% endif %}</span></div>
+<p>حدّد بنود التعديل وعدد الجولات وأسباب الرفض. تقدر تراجع كل عرض من صفحة التفاوض أو تفاصيل الطلب.</p>
+<p>الفلتر بيشمل البروفايلات والحملات والدعوات، وبيحسب محاولة واحدة لكل نموذج مخالف.</p>
+<details {% if rules.errors %}open{% endif %}><summary>تعديل إعدادات التفاوض والفلتر والعقوبات</summary>
 <form method=post>{% csrf_token %}{{ rules.as_p }}
-<small>أول محاولة تنبيه، وبعدها تحذير لحد حدّ الحظر. تكرار الحظر بيوقف الإرسال لحين المراجعة. تعطيل الفلتر يعلّق تطبيق العقوبات من غير مسحها. القواعد دي ما بتطبقش على طرفين فتحوا التواصل.</small>
+<small>تكرار مخالفات الفلتر بيوقف إرسال العروض المعدلة بس. القبول والرفض والتواصلات المفتوحة بتفضل متاحة. تعطيل الفلتر بيعلّق تطبيق العقوبات.</small>
 <button class=solid name=save_rules>حفظ القواعد</button></form></details>
 </section>
 <section class="panel space">
@@ -13,14 +14,14 @@
 <small>إجمالي المخالفات {{ o.total }} · المحاولات الحالية {{ o.chatguard.strikes|default:0 }} · مرات الحظر التلقائي {{ o.chatguard.bans|default:0 }}</small></div>
 <span class=tag>{% if o.chatguard.review %}مراجعة يدوية{% elif o.chatguard.restricted %}محظور حتى {{ o.chatguard.until|date:"Y-m-d H:i" }}{% else %}متاح{% endif %}</span></div>
 <details><summary>إدارة الحساب</summary><form method=post class=creditLine>{% csrf_token %}<input type=hidden name=member value="{{ o.pk }}">
-<select name=mode required aria-label="الإجراء"><option value="">اختار الإجراء</option><option value=lift>رفع الحظر</option><option value=reset>تصفير العدادات ورفع الحظر</option><option value=ban>حظر {{ site.ban_hours }} ساعة</option><option value=review>إيقاف للمراجعة</option></select>
+<select name=mode required aria-label="الإجراء"><option value="">اختار الإجراء</option><option value=lift>رفع الحظر</option><option value=reset>تصفير العدادات ورفع الحظر</option><option value=ban>إيقاف التعديل {{ site.ban_hours }} ساعة</option><option value=review>إيقاف للمراجعة</option></select>
 <input name=reason maxlength=180 required placeholder="السبب (هيظهر لصاحب الحساب)"><button class=outline>تأكيد الإجراء</button></form></details></article>
 {% empty %}<p>مفيش حسابات مطابقة.</p>{% endfor %}
 {% if accounts.has_previous %}<a href="{% querystring members=accounts.previous_page_number %}">السابق</a>{% endif %}
 {% if accounts.has_next %}<a href="{% querystring members=accounts.next_page_number %}">التالي</a>{% endif %}
 </section>
 <section class="panel space"><h3>سجل المخالفات والإجراءات</h3>
-{% for i in incidents %}<div class=item><div class=grow><strong>{{ i.guard.member.name }} · {{ i.action }}</strong><small>{{ i.created|date:"Y-m-d H:i" }} · {{ i.reason }}{% if i.actor_id != i.guard.member.user_id %} · {{ i.actor.email|default:i.actor.username }}{% endif %}</small></div>{% if i.deal_id %}<a class=text href="/panel/deal/{{ i.deal_id }}/#chat">طلب #{{ i.deal_id }}</a>{% endif %}</div>{% empty %}<p>مفيش محاولات مسجلة.</p>{% endfor %}
+{% for i in incidents %}<div class=item><div class=grow><strong>{{ i.guard.member.name }} · {{ i.action }}</strong><small>{{ i.created|date:"Y-m-d H:i" }} · {{ i.reason }}{% if i.actor_id != i.guard.member.user_id %} · {{ i.actor.email|default:i.actor.username }}{% endif %}</small></div>{% if i.deal_id %}<a class=text href="/panel/deal/{{ i.deal_id }}/">طلب #{{ i.deal_id }}</a>{% endif %}</div>{% empty %}<p>مفيش محاولات مسجلة.</p>{% endfor %}
 {% if incidents.has_previous %}<a href="{% querystring logs=incidents.previous_page_number %}">السابق</a>{% endif %}
 {% if incidents.has_next %}<a href="{% querystring logs=incidents.next_page_number %}">التالي</a>{% endif %}
 </section>

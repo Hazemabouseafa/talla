@@ -1,0 +1,8 @@
+{% if x.status == 7 %}
+<section class=unlockBox><h3>بانتظار فتح التواصل</h3>
+<p>الاختيار متاح لحد {{ x.until|date:"Y-m-d H:i" }}. بعدها المكان هيتاح تاني.</p>
+{% if b %}{% if balance or profile.subscribed or x.creator_id in unlocked %}
+<form method=post>{% csrf_token %}{% if profile.subscribed or x.creator_id in unlocked %}<button class=solid name=unlock>فتح التواصل بدون خصم</button>{% else %}
+<p>هيتخصم رصيد واحد لفتح واتساب والسوشيال مع صانعة المحتوى دي مرة واحدة.</p><input type=hidden name=cost value=1><button class=solid name=unlock>تأكيد وخصم رصيد واحد</button>{% endif %}</form>
+{% else %}<a class=solid href="/panel/plans/">شراء رصيد التواصل</a><p>بعد اعتماد الدفع ارجع للطلب عشان تأكد الفتح.</p>{% endif %}
+{% elif c %}<p>البراند هو اللي بيفتح التواصل. مش مطلوب منك أي دفع.</p>{% endif %}</section>{% endif %}

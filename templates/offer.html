@@ -1,0 +1,27 @@
+<section class="payChange offerTerms">
+<div class=bar><h3>{% if x.status == 3 or x.status == 7 %}الاتفاق النهائي{% else %}العرض الحالي{% endif %}</h3><span class=tag>{% if current.by_creator %}من صانعة المحتوى{% else %}من البراند{% endif %}</span></div>
+<div class=termsGrid>
+<div><small>أجر الفيديو</small><b>{{ current.price }} جنيه</b></div>
+<div><small>عدد الفيديوهات</small><b>{{ current.videos }}</b></div>
+<div><small>الإجمالي</small><b>{{ current.total }} جنيه</b></div>
+<div><small>التسليم</small><b>{{ current.delivery|date:"Y-m-d" }}</b></div>
+</div>
+{% if x.status == 6 %}<p>{% if manager %}بانتظار رد {% if current.by_creator %}البراند{% else %}صانعة المحتوى{% endif %}{% elif 3 in opts %}وصلك عرض جديد. راجع البنود قبل الرد.{% else %}عرضك اتبعت. في انتظار رد الطرف التاني.{% endif %}</p>{% endif %}
+{% if x.rejected_for %}<p>سبب الرفض · {{ x.rejected_for }}</p>{% endif %}
+{% if history|length > 1 %}<details><summary>سجل العروض ({{ history|length }})</summary>
+{% for item in history %}<div class=item><div class=grow><b>{% if item.by_creator %}صانعة المحتوى{% else %}البراند{% endif %}</b> · {{ item.videos }} × {{ item.price }} ج = {{ item.total }} جنيه<small>التسليم {{ item.delivery|date:"Y-m-d" }} · {{ item.created|date:"Y-m-d H:i" }}</small></div></div>{% endfor %}</details>{% endif %}
+</section>
+{% if 3 in opts %}<p>القبول بيثبّت الاتفاق. أول فتح للتواصل بيحتاج رصيد من البراند خلال {{ site.hours }} ساعة.</p>{% endif %}
+{% if opts %}<form class="flex dealActions" method=post>{% csrf_token %}<input type=hidden name=version value="{{ current.pk }}">
+{% for n in opts %}{% if n != 6 and n != 4 %}<button class="{% if n == 3 %}solid{% else %}outline{% endif %}" name=status value="{{ n }}">{% if n == 1 %}مراجعة{% elif n == 2 %}قائمة مختصرة{% elif n == 3 %}قبول العرض{% else %}إلغاء الطلب{% endif %}</button>{% endif %}{% endfor %}</form>{% endif %}
+{% if 6 in opts %}<details class=offerForm><summary>اقتراح تعديل</summary>
+<form method=post>{% csrf_token %}<input type=hidden name=version value="{{ current.pk }}">
+{% if site.change_price %}<label>أجر الفيديو بالجنيه<input type=number name=counter min=1 max=999999 required value="{{ current.price }}"></label>{% endif %}
+{% if site.change_videos %}<label>عدد الفيديوهات<input type=number name=videos min=1 max="{{ site.video_limit }}" required value="{{ current.videos }}"></label>{% endif %}
+{% if site.change_delivery %}<label>موعد التسليم<input type=date name=delivery required min="{{ today|date:'Y-m-d' }}" value="{{ current.delivery|date:'Y-m-d' }}"></label>{% endif %}
+<p>الإجمالي المقترح <strong id=offerSum data-unit="{{ current.price }}" data-count="{{ current.videos }}" aria-live=polite>{{ current.total }}</strong> جنيه</p>
+<button class=solid name=status value=6>إرسال العرض المعدّل</button></form></details>{% endif %}
+{% if 4 in opts %}<details class=offerForm><summary>رفض العرض</summary>
+<form method=post>{% csrf_token %}<input type=hidden name=version value="{{ current.pk }}">
+<label>سبب الرفض<select name=reason required><option value="">اختار السبب</option>{% for reason in reasons %}<option>{{ reason }}</option>{% endfor %}</select></label>
+<button class=outline name=status value="4">تأكيد الرفض وإنهاء الطلب</button></form></details>{% endif %}

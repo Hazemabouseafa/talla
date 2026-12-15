@@ -7,7 +7,7 @@ from django.core.validators import (
     RegexValidator,
 )
 from django.db import models, transaction
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
@@ -163,6 +163,21 @@ class Payment(models.Model):
 
 
 class Site(models.Model):
+    negotiate = models.BooleanField(default=True, verbose_name="السماح بالعروض المعدّلة")
+    change_price = models.BooleanField(default=True, verbose_name="تعديل الأجر")
+    change_delivery = models.BooleanField(
+        default=True, verbose_name="تعديل موعد التسليم"
+    )
+    change_videos = models.BooleanField(
+        default=True, verbose_name="تعديل عدد الفيديوهات"
+    )
+    rounds = positive(default=6, verbose_name="أقصى عدد تعديلات للطرفين لكل طلب")
+    video_limit = positive(default=20, verbose_name="أقصى عدد فيديوهات في العرض")
+    reasons = models.TextField(
+        default="الأجر غير مناسب\nموعد التسليم غير مناسب\nعدد الفيديوهات غير مناسب\nالمحتوى غير مناسب\nغير متاح حاليًا",
+        max_length=600,
+        verbose_name="أسباب الرفض، سبب في كل سطر",
+    )
     strike_limit = positive(default=3, verbose_name="المحاولات قبل الحظر")
     ban_hours = positive(default=24, verbose_name="مدة الحظر بالساعات")
     review_limit = positive(default=2, verbose_name="مرات الحظر قبل المراجعة اليدوية")
@@ -198,6 +213,7 @@ class Site(models.Model):
 
 
 class Campaign(PortfolioMedia):
+    videos = positive(default=1, verbose_name="عدد الفيديوهات لكل صانعة محتوى")
     media_field = "photo"
     created = models.DateTimeField(default=timezone.now, null=True)
     brand = models.ForeignKey(Profile, on_delete=models.PROTECT)
@@ -239,6 +255,7 @@ class Campaign(PortfolioMedia):
 
 
 class Deal(models.Model):
+    rejected_for = models.CharField(max_length=120, blank=True)
     muted = models.BooleanField(default=False)
     until = models.DateTimeField(null=True)
     brand_done = models.BooleanField(default=False)
@@ -274,6 +291,32 @@ class Deal(models.Model):
     @property
     def color(self):
         return ["wait", "", "", "ok", "no", "no", "wait", "wait"][self.status]
+
+
+class Offer(models.Model):
+    deal = models.ForeignKey(Deal, related_name="offers", on_delete=models.CASCADE)
+    by_creator = models.BooleanField()
+    price = positive()
+    videos = positive()
+    delivery = models.DateField()
+    created = models.DateTimeField(default=timezone.now)
+
+    @property
+    def total(self):
+        return self.price * self.videos
+
+
+@receiver(post_save, sender=Deal)
+def initial_terms(sender, instance, created, raw=False, **kwargs):
+    if created and not raw:
+        d = instance.campaign
+        Offer.objects.create(
+            deal=instance,
+            by_creator=not d.direct,
+            price=d.price,
+            videos=d.videos,
+            delivery=d.delivery,
+        )
 
 
 class Clip(PortfolioMedia):

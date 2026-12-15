@@ -2,7 +2,7 @@ from calendar import monthrange
 from datetime import timedelta
 from . import credits
 from . import moderation
-from .models import Pack, Entry
+from .models import Pack, Entry, Offer, ChatGuard
 
 from django import forms
 from django.conf import settings
@@ -242,19 +242,57 @@ def back(r, url, title, peer=None):
     return redirect("/panel/" + url)
 
 
-def actions(p, x):
-    direct = x.campaign.direct
+def actions(p, x, current, cfg):
     if x.status == 7:
         return [5]
     if x.status in (3, 4, 5):
         return []
-    if p == x.creator:
-        return [3, 4, 6] if direct and x.status == 0 else ([5] if not direct else [])
-    if p == x.campaign.brand:
-        if direct:
-            return [3, 4] if x.status == 6 else [5]
-        return [n for n in [1, 2, 3, 4] if n > x.status]
-    return []
+    own = (p == x.creator) == current.by_creator
+    if own and (x.status == 6 or x.campaign.direct):
+        return [5]
+    options = [5] if own else [3, 4]
+    if not own and not x.campaign.direct and x.status < 3:
+        options = [i for i in (1, 2) if i > x.status] + options
+    if (
+        cfg.negotiate
+        and (cfg.change_price or cfg.change_delivery or cfg.change_videos)
+        and x.offers.count() <= cfg.rounds
+    ):
+        options.append(6)
+    return options
+
+
+def proposal(r, p, x, current, cfg):
+    def value(key, field, original, enabled):
+        if not enabled or key not in r.POST:
+            return original
+        return field.clean(r.POST[key])
+
+    price = value(
+        "counter",
+        forms.IntegerField(min_value=1, max_value=999999),
+        current.price,
+        cfg.change_price,
+    )
+    videos = value(
+        "videos",
+        forms.IntegerField(min_value=1, max_value=cfg.video_limit),
+        current.videos,
+        cfg.change_videos,
+    )
+    delivery = value(
+        "delivery",
+        forms.DateField(input_formats=["%Y-%m-%d"]),
+        current.delivery,
+        cfg.change_delivery,
+    )
+    if delivery < timezone.localdate():
+        raise forms.ValidationError("راجع موعد التسليم.")
+    if (price, videos, delivery) == (current.price, current.videos, current.delivery):
+        raise forms.ValidationError("غيّر بند واحد على الأقل قبل إرسال العرض.")
+    return Offer.objects.create(
+        deal=x, by_creator=p == x.creator, price=price, videos=videos, delivery=delivery
+    )
 
 
 def unverified_members():
@@ -463,35 +501,52 @@ def decide(r, p, pk, manager):
     x = get_object_or_404(Deal.objects.select_for_update(), pk=pk)
     d = Campaign.objects.select_for_update().get(pk=x.campaign_id)
     n = int(r.POST.get("status", "-1")) if r.POST.get("status", "").isdigit() else -1
-    check(n in (actions(p, x) if not manager else [4, 5]) and x.status not in (4, 5))
+    cfg = site()
+    current = x.offers.latest("pk")
+    check(
+        n in (actions(p, x, current, cfg) if not manager else [4, 5])
+        and x.status not in (3, 4, 5)
+    )
+    if (x.status == 6 or "version" in r.POST) and r.POST.get("version") != str(
+        current.pk
+    ):
+        messages.error(r, "العرض اتغير. راجع آخر نسخة قبل التأكيد.")
+        return redirect(r.path)
+    if n == 4:
+        reason = r.POST.get("reason", "")
+        if reason not in cfg.reasons.splitlines():
+            messages.error(r, "اختار سبب الرفض من القائمة.")
+            return redirect(r.path)
+        x.rejected_for = reason
     if n in (3, 6) and (
         d.state != "published"
         or d.brand.state != "active"
         or x.creator.state != "active"
         or not d.brand.phone
         or not x.creator.phone
-        or d.delivery < timezone.localdate()
+        or (n == 3 and current.delivery < timezone.localdate())
         or d.deal_set.filter(status__in=[3, 7]).count() >= d.quantity
     ):
         messages.error(r, "التعاون غير متاح حاليًا أو اكتمل العدد.")
         return redirect(r.path)
     if n == 6:
-        val = r.POST.get("counter", "")
-        check(val.isdecimal() and 0 < int(val) <= 100000000)
-        x.counter = int(val)
-        x.note = r.POST.get("note", "")[:300]
-        cfg = site()
-        issues = moderation.public_issues({"note": x.note}, cfg)
-        if issues:
-            moderation.public_attempt(r, cfg, "تعديل أجر الدعوة", issues["note"])
-            messages.error(r, "احذف بيانات التواصل من الملاحظة.")
+        g = ChatGuard.objects.filter(member=p).first()
+        if cfg.filter_chat and g and g.restricted:
+            messages.error(
+                r, "إرسال العروض المعدّلة موقوف لحسابك. تقدر تتواصل مع الإدارة."
+            )
+            return redirect(r.path)
+        try:
+            proposal(r, p, x, current, cfg)
+        except forms.ValidationError as exc:
+            messages.error(r, exc.messages[0])
             return redirect(r.path)
     if n == 3 and not credits.connected(x):
         n = 7
         x.until = timezone.now() + timedelta(hours=site().hours)
     x.status = n
     x.save()
-    msg = d.title + " • " + x.label
+    msg = d.title + " • " + x.label + (" • " + x.rejected_for if n == 4 else "")
     if manager:
         event(r, msg, x.creator)
     return back(
@@ -553,6 +608,11 @@ def editor(r, model, fields, obj=None, *, default_city="", files=None):
         for key in NETWORKS:
             f.fields[key] = SocialLink(key)
             f.initial[key] = obj.social_links.get(key, "") if obj else ""
+    if model is Campaign and "videos" in f.fields:
+        if f.is_bound and "videos" not in f.data:
+            f.data = f.data.copy()
+            f.data["videos"] = obj.videos if obj else 1
+        f.fields["videos"].required = True
     if model is Campaign and "city" in f.fields:
         f.fields["city"] = GovernorateField(
             obj.city if obj else default_city, empty="كل المحافظات"
@@ -797,9 +857,12 @@ def dashboard(r, page="", pk=None):
     nav = (
         ADMIN if manager else CREATOR if c else COMMON + [("favorites", "المفضلات", 5)]
     )
-    nav = nav + [("inbox", "المحادثات", 3)]
+    nav = nav + [("offers", "التفاوض", 3)]
     if manager:
-        nav = nav + [("credits", "إدارة الرصيد", 7), ("moderation", "إدارة الشات", 8)]
+        nav = nav + [
+            ("credits", "إدارة الرصيد", 7),
+            ("moderation", "التفاوض والفلتر", 8),
+        ]
     titles = {**EXTRA, **{k: t for k, t, i in nav}}
     if c and page == "people":
         messages.info(r, "تصفح حسابات صانعات المحتوى متاح للبراندات.")
@@ -954,12 +1017,8 @@ def dashboard(r, page="", pk=None):
             ]
             + [credits.PackForm()],
         )
-    if page == "inbox":
-        return show(
-            rows=deals.annotate(last_chat=models.Max("chat__created"))
-            .filter(last_chat__isnull=False)
-            .order_by("-last_chat")
-        )
+    if page == "offers":
+        return show(rows=deals.filter(status__in=[6, 7]).order_by("-updated"))
     if page == "google":
         check(manager)
         details = google_context(r)
@@ -1243,12 +1302,17 @@ def dashboard(r, page="", pk=None):
         check(b or (manager and page == "edit"))
         o = get_object_or_404(people, pk=pk) if page == "invite" else None
         obj = get_object_or_404(camps, pk=pk) if page == "edit" else None
-        fields = "title category description price kind city photo delivery"
+        fields = "title category description price videos kind city photo delivery"
         if not o:
             fields += " quantity deadline"
         if manager:
             fields += " state"
         form = editor(r, Campaign, fields, obj, default_city=o.city if o else "")
+        if form.is_valid():
+            if form.cleaned_data["videos"] > cfg.video_limit:
+                form.add_error("videos", f"الحد الأقصى {cfg.video_limit} فيديو.")
+            if form.cleaned_data["price"] > 999999:
+                form.add_error("price", "راجع أجر الفيديو.")
         if o and not post:
             form.initial.update(category=o.category, price=o.price, city=o.city)
         if (
@@ -1320,6 +1384,13 @@ def dashboard(r, page="", pk=None):
                 if not d.available:
                     messages.error(r, "انتهى التقديم.")
                     return redirect(r.path)
+                if (
+                    "terms" in r.POST
+                    and r.POST["terms"]
+                    != f"{d.price}/{d.videos}/{d.delivery.isoformat()}"
+                ):
+                    messages.info(r, "شروط الحملة اتغيرت. راجعيها قبل التقديم.")
+                    return redirect(r.path)
                 _, created = Deal.objects.get_or_create(creator=p, campaign=d)
                 if created:
                     return back(
@@ -1349,33 +1420,30 @@ def dashboard(r, page="", pk=None):
         return show(rows=rows, collaboration_guide=page == "won" and not manager)
     if page == "deal":
         x = get_object_or_404(deals, pk=pk)
-        if not post and r.GET.get("thread") == "1":
-            return render(
-                r,
-                "thread.html",
-                dict(manager=manager, profile=p, x=x, thread=x.chat_set.order_by("pk")),
-            )
+        if "thread" in r.GET:
+            raise Http404
         if post:
+            check(not any(k in r.POST for k in ("chat", "mute", "hide", "note")))
             if "unlock" in r.POST:
                 check(b)
                 return credits.unlock(r, p, pk)
-            if any(k in r.POST for k in ("chat", "mute", "hide")):
-                return credits.chat_action(r, p, pk, manager, cfg)
             if "finish" in r.POST or "stars" in r.POST:
                 check(not manager)
                 return finish_deal(r, p, x.pk)
             return decide(r, p, pk, manager)
         peer = x.campaign.brand if c else x.creator
-        opts = ([4, 5] if x.status not in [4, 5] else []) if manager else actions(p, x)
+        history = list(x.offers.order_by("-pk"))
+        current = history[0]
+        opts = (
+            ([4, 5] if x.status not in (3, 4, 5) else [])
+            if manager
+            else actions(p, x, current, cfg)
+        )
         return show(
-            thread=x.chat_set.order_by("pk"),
-            chat_guard=None if manager else moderation.restricted(p, x, cfg),
-            chat_open=cfg.chatting
-            and not x.muted
-            and x.status not in (4, 5)
-            and not x.completed
-            and x.creator.state == "active"
-            and x.campaign.brand.state == "active",
+            current=current,
+            history=history,
+            reasons=cfg.reasons.splitlines(),
+            today=timezone.localdate(),
             d=x.campaign,
             x=x,
             peer=with_scores(Profile.objects.filter(pk=peer.pk)).get(),
@@ -1413,7 +1481,7 @@ def dashboard(r, page="", pk=None):
             form = editor(
                 r,
                 Site,
-                "welcome daily live_limit hours chatting filter_chat"
+                "welcome daily live_limit hours"
                 if page == "plans"
                 else "headline accent intro registration moderation",
                 cfg,
