@@ -134,9 +134,8 @@ dialog.creatorZoom button{display:block;border:0;border-radius:24px;color:#27184
 .homeEditor h3,.homeEditor button,.homeEditor label:has(textarea){grid-column:1/-1}
 .homeEditor h3{margin:16px 0 4px}
 .homeEditor input,.homeEditor textarea{max-width:100%}
-#app .homeSwitch,#app #visibility .entry{display:flex;align-items:center;gap:10px}
-#app #visibility .entry{flex-direction:row-reverse;justify-content:flex-end}
-#app #visibility input,#app .homeSwitch input{width:20px;height:20px;min-height:0;flex:none;accent-color:#7035df}
+#app .homeSwitch{display:flex;align-items:center;gap:10px}
+#app .homeSwitch input{width:20px;height:20px;min-height:0;flex:none;accent-color:#7035df}
 @media(max-width:680px){.homeEditor{grid-template-columns:1fr}.bulkBar select{flex:1 1 100%}.creatorMetrics{gap:8px}.creatorMetrics a{padding:10px}}
 
 

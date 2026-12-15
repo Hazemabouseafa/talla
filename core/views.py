@@ -1165,7 +1165,7 @@ def dashboard(r, page="", pk=None):
         if manager:
             fields += " state"
         else:
-            fields += " wa_updates" + (" wa_invites showcase_ok" if c else "")
+            fields += " wa_updates" + (" wa_invites" if c else "")
         form = editor(r, Profile, fields, o) if editing else None
         onboarding = ""
         brand_setup = b and page == "profile" and r.session.get("brand_setup") == p.pk

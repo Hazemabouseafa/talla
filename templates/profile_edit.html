@@ -8,7 +8,6 @@
 {% if field.name == 'photo' %}</fieldset><fieldset id=about><legend>{% if c %}عرّفي البراندات بنفسك{% else %}هوية البراند{% endif %}</legend>{% endif %}
 {% if field.name == 'city' %}</fieldset><fieldset id=work><legend>تفاصيل شغلك</legend>{% endif %}
 {% if field.name == 'wa_updates' %}</fieldset><fieldset id=preferences><legend>رسائل واتساب · اختياري</legend><small>اختار الرسائل اللي تحب توصلك على الرقم المسجّل. تقدر تلغي الموافقة في أي وقت من هنا وتحفظ التغييرات.</small>{% endif %}
-{% if field.name == 'showcase_ok' %}</fieldset><fieldset id=visibility><legend>الظهور على الرئيسية · اختياري</legend>{% endif %}
 {% if field.name == 'instagram' %}</fieldset><fieldset id=socials><legend>حسابات السوشيال ميديا <small>اختياري</small></legend><small class=socialHelp>ضيفي رابط حسابك أو اسم المستخدم مع @. الروابط بتظهر بعد فتح التواصل.</small>{% endif %}
 <div class="entry entry-{{ field.name }}">{{ field.label_tag }}{{ field }}{{ field.errors }}
 {% if field.name == 'photo' %}<small>JPG أو PNG أو WebP حتى ٥ ميجا. {{ field.help_text }}</small>{% elif field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>

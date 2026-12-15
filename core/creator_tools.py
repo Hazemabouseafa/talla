@@ -57,7 +57,7 @@ def progress(qs):
     )
 
 
-READY = Q(percent=100, has_visible=True, state="active", showcase_ok=True)
+READY = Q(percent=100, has_visible=True, state="active")
 CONDITIONS = {
     "photo": Q(photo=""),
     "video": Q(has_video=False),

@@ -182,7 +182,6 @@ class BulkTests(TestCase):
             p.phone = "201000000000"
             p.name = "نور عادل"
             p.photo = photo()
-            p.showcase_ok = True
             p.save()
             Clip.objects.create(creator=p, video="portfolio/movie.mp4")
             res = self.client.post(
@@ -204,6 +203,9 @@ class BulkTests(TestCase):
                     brands_on=False,
                 ),
             )
+            self.client.force_login(p.user)
+            self.assertNotContains(self.client.get("/panel/profile/"), "showcase_ok")
+            self.assertContains(self.client.get("/panel/profile/"), "wa_invites")
             self.client.logout()
             res = self.client.get("/")
             self.assertContains(res, "ولكل براند طلّة.")
@@ -213,5 +215,13 @@ class BulkTests(TestCase):
             self.assertNotContains(res, "نور عادل")
             self.assertNotContains(res, p.phone)
             self.assertEqual(self.client.get(url).status_code, 200)
-            Profile.objects.filter(pk=p.pk).update(showcase_ok=False)
+            self.client.force_login(User.objects.get(username="owner"))
+            preview = self.client.post(
+                self.path, dict(bulk_action="remove", creator_selection=[p.pk])
+            )
+            self.client.post(
+                self.path, dict(approval=preview.context["confirmation"], confirm="yes")
+            )
+            self.client.logout()
+            self.assertNotContains(self.client.get("/"), url)
             self.assertEqual(self.client.get(url).status_code, 404)
