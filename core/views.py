@@ -1,4 +1,7 @@
 from calendar import monthrange
+from datetime import timedelta
+from . import credits
+from .models import Pack, Entry
 
 from django import forms
 from django.conf import settings
@@ -38,7 +41,7 @@ from .models import (
 
 
 class Transfer(forms.Form):
-    months = forms.TypedChoiceField(coerce=int, choices=[], label="الباقة")
+    package = forms.TypedChoiceField(coerce=int, choices=[], label="الباقة")
     reference = forms.CharField(max_length=65, label="الرقم المرجعي للتحويل")
     receipt = forms.ImageField(label="صورة الإيصال • PNG أو JPEG حتى ٥ ميجا")
 
@@ -65,12 +68,18 @@ def verified_email(u):
 
 @transaction.atomic
 def billing(r, p, context):
-    cfg = context["site"]
-    PLANS = {4: cfg.four, 12: cfg.annual}
+    code = (
+        (r.POST if r.method == "POST" else r.GET).get("code", "").strip().upper()[:30]
+    )
+    active = Pack.objects.filter(enabled=True).filter(
+        Q(end=None) | Q(end__gte=timezone.localdate())
+    )
+    if code and not active.filter(code=code).exists():
+        messages.error(r, "الكود غير متاح أو انتهت مدته.")
+    packs = list(active.filter(code__in=["", code]).order_by("-code", "units", "price"))
+    plans = {item.pk: item for item in packs}
     form = Transfer(r.POST or None, r.FILES or None)
-    form.fields["months"].choices = [
-        (k, f"{k} شهور • {v} جنيه") for k, v in PLANS.items()
-    ]
+    form.fields["package"].choices = [(item.pk, item.units) for item in packs]
     if p.role == "brand" and r.method == "POST" and form.is_valid():
         d = form.cleaned_data
         Profile.objects.select_for_update().get(pk=p.pk)
@@ -86,8 +95,9 @@ def billing(r, p, context):
             messages.success(r, "وصل الإيصال للإدارة. هتلاقي حالة طلبك في سجل الدفع.")
             Payment.objects.create(
                 profile=p,
-                months=d["months"],
-                egp=PLANS[d["months"]],
+                months=0,
+                credits=plans[d["package"]].units,
+                egp=plans[d["package"]].price,
                 reference=ref,
                 receipt=d["receipt"],
             )
@@ -97,7 +107,9 @@ def billing(r, p, context):
         "dashboard.html",
         dict(
             context,
+            code=code,
             transfer=form,
+            packs=packs,
             ipa=settings.IPA,
             rows=p.payment_set.order_by("-created"),
         ),
@@ -153,7 +165,16 @@ def review(r, pk):
             payment = get_object_or_404(Payment.objects.select_for_update(), pk=pk)
             if payment.status != "pending":
                 return redirect("/panel/plans/")
-            if accept:
+            if accept and payment.credits:
+                p = Profile.objects.select_for_update().get(pk=payment.profile_id)
+                Entry.objects.create(
+                    brand=p,
+                    delta=payment.credits,
+                    key=f"payment:{pk}",
+                    actor=r.user,
+                    reason=f"شراء • طلب {pk}",
+                )
+            elif accept:
                 p = Profile.objects.select_for_update().get(pk=payment.profile_id)
                 today = timezone.localdate()
                 start = max(today, p.expiry or today)
@@ -175,7 +196,7 @@ def review(r, pk):
                 message=payment.reason,
             )
         messages.success(
-            r, "تم تفعيل الاشتراك." if accept else "تم رفض الطلب وإبلاغ صاحب الحساب."
+            r, "تم اعتماد الدفعة." if accept else "تم رفض الطلب وإبلاغ صاحب الحساب."
         )
     except IntegrityError:
         messages.error(r, "تعذر التفعيل. راجع إذا كان الرقم المرجعي استخدم قبل كده.")
@@ -222,6 +243,8 @@ def back(r, url, title, peer=None):
 
 def actions(p, x):
     direct = x.campaign.direct
+    if x.status == 7:
+        return [5]
     if x.status in (3, 4, 5):
         return []
     if p == x.creator:
@@ -274,6 +297,9 @@ def verify_all(r):
         messages.info(r, "مفيش حسابات جديدة محتاجة توثيق.")
         return redirect("/panel/")
     Profile.objects.filter(pk__in=ids).update(verified=True)
+    cfg = site()
+    for brand in Profile.objects.filter(pk__in=ids, role="brand"):
+        credits.welcome(brand, cfg)
     Event.objects.bulk_create(
         [
             Event(
@@ -444,7 +470,7 @@ def decide(r, p, pk, manager):
         or not d.brand.phone
         or not x.creator.phone
         or d.delivery < timezone.localdate()
-        or d.deal_set.filter(status=3).count() >= d.quantity
+        or d.deal_set.filter(status__in=[3, 7]).count() >= d.quantity
     ):
         messages.error(r, "التعاون غير متاح حاليًا أو اكتمل العدد.")
         return redirect(r.path)
@@ -453,6 +479,12 @@ def decide(r, p, pk, manager):
         check(val.isdecimal() and 0 < int(val) <= 100000000)
         x.counter = int(val)
         x.note = r.POST.get("note", "")[:300]
+        if site().filter_chat and credits.contact(x.note):
+            messages.error(r, "احذف بيانات التواصل من الملاحظة.")
+            return redirect(r.path)
+    if n == 3 and not credits.connected(x):
+        n = 7
+        x.until = timezone.now() + timedelta(hours=site().hours)
     x.status = n
     x.save()
     msg = d.title + " • " + x.label
@@ -492,8 +524,6 @@ LABELS = dict(
     deadline="آخر يوم للتقديم",
     kind="نوع المحتوى",
     video="فيديو MP4 أو WebM بحد أقصى ٢٠٠ ميجا",
-    four="سعر ٤ شهور",
-    annual="سعر سنة",
     headline="العنوان الرئيسي",
     accent="الجزء الملوّن",
     intro="وصف المنصة",
@@ -536,6 +566,10 @@ def editor(r, model, fields, obj=None, *, default_city="", files=None):
             attrs={"accept": "image/png,image/jpeg,image/webp"}
         )
     if f.is_valid():
+        if model in (Profile, Campaign) and site().filter_chat:
+            for k in ("name", "bio", "title", "description", "kind", "city"):
+                if k in f.cleaned_data and credits.contact(f.cleaned_data[k] or ""):
+                    f.add_error(k, "احذف بيانات التواصل من النص.")
         if model is Profile and "instagram" in f.fields:
             links = dict(f.instance.social_links)
             for key in NETWORKS:
@@ -643,7 +677,8 @@ COMMON = [
     ("applications", "طلبات التقديم", 4),
     ("won", "التعاونات", 5),
     ("profile", "الملف الشخصي", 6),
-    ("plans", "الاشتراك", 7),
+    ("plans", "رصيد التواصل", 7),
+    ("contacts", "جهات اتصالي", 6),
 ]
 CREATOR = [
     COMMON[0],
@@ -741,12 +776,24 @@ def dashboard(r, page="", pk=None):
     nav = (
         ADMIN if manager else CREATOR if c else COMMON + [("favorites", "المفضلات", 5)]
     )
+    nav = nav + [("inbox", "المحادثات", 3)]
+    if manager:
+        nav = nav + [("credits", "إدارة الرصيد", 7)]
     titles = {**EXTRA, **{k: t for k, t, i in nav}}
     if c and page == "people":
         messages.info(r, "تصفح حسابات صانعات المحتوى متاح للبراندات.")
         return redirect("/panel/")
     if page not in titles:
         raise Http404
+    credits.expire()
+    if b:
+        credits.welcome(p, cfg)
+        context.update(
+            balance=credits.balance(p),
+            unlocked=set(
+                p.ledger.exclude(creator=None).values_list("creator_id", flat=True)
+            ),
+        )
     people = Profile.objects.filter(role="creator")
     brands = Profile.objects.filter(role="brand")
     camps = Campaign.objects.filter(direct=False).prefetch_related(
@@ -858,6 +905,37 @@ def dashboard(r, page="", pk=None):
     def show(**kw):
         return render(r, "dashboard.html", {**context, **kw})
 
+    if page == "contacts":
+        check(b)
+        return show(entries=p.ledger.select_related("creator").order_by("-pk"))
+    if page == "credits":
+        check(manager)
+        if post:
+            return credits.manage(r, brands)
+        ledger = Entry.objects.select_related("brand", "creator", "actor").order_by(
+            "-pk"
+        )
+        if q:
+            ledger = ledger.filter(
+                Q(brand__name__icontains=q)
+                | Q(creator__name__icontains=q)
+                | Q(reason__icontains=q)
+            )
+        return show(
+            entries=ledger,
+            brands=brands.annotate(total=Sum("ledger__delta")),
+            packforms=[
+                credits.PackForm(instance=item, auto_id=f"pack{item.pk}_%s")
+                for item in Pack.objects.order_by("units")
+            ]
+            + [credits.PackForm()],
+        )
+    if page == "inbox":
+        return show(
+            rows=deals.annotate(last_chat=models.Max("chat__created"))
+            .filter(last_chat__isnull=False)
+            .order_by("-last_chat")
+        )
     if page == "google":
         check(manager)
         details = google_context(r)
@@ -969,6 +1047,8 @@ def dashboard(r, page="", pk=None):
         if manager and post and "verify" in r.POST:
             o.verified = r.POST["verify"] == "yes"
             o.save(update_fields=["verified"])
+            if o.role == "brand":
+                credits.welcome(o, cfg)
             return back(
                 r,
                 r.path[7:],
@@ -980,7 +1060,7 @@ def dashboard(r, page="", pk=None):
             "city category experience price" if o.role == "creator" else ""
         )
         if manager:
-            fields += " state" + (" expiry" if o.role == "brand" else "")
+            fields += " state"
         form = editor(r, Profile, fields, o) if editing else None
         onboarding = ""
         brand_setup = b and page == "profile" and r.session.get("brand_setup") == p.pk
@@ -1056,7 +1136,9 @@ def dashboard(r, page="", pk=None):
                         return redirect("/panel/profile/#portfolio")
                     if onboarding:
                         r.session["creator_guide"] = "finish"
-                    return back(r, "profile/#portfolio", f"تم رفع {len(videos)} من نماذج شغلك")
+                    return back(
+                        r, "profile/#portfolio", f"تم رفع {len(videos)} من نماذج شغلك"
+                    )
                 if onboarding:
                     r.session["creator_guide"] = "video"
                 messages.error(
@@ -1078,12 +1160,14 @@ def dashboard(r, page="", pk=None):
                     r, r.path[7:], "تم تحديث الملف الشخصي", o if manager else None
                 )
         return show(
+            hide_bio=b and o.pk not in context["unlocked"] and credits.contact(o.bio),
             person=with_scores(Profile.objects.filter(pk=o.pk)).get(),
             insights=insights(o) if o.role == "creator" and editing else None,
             social_links=[
                 (label, o.social_links[key])
                 for key, (label, _, _) in NETWORKS.items()
                 if o.social_links.get(key)
+                and (manager or o == p or (b and o.pk in context["unlocked"]))
             ],
             max_video_bytes=Clip.MAX_BYTES,
             clip_limit=Clip.MAX_PER_CREATOR,
@@ -1131,13 +1215,6 @@ def dashboard(r, page="", pk=None):
             messages.info(r, "أضف رقم واتساب الأول عشان تقدر تبدأ تعاون.")
             return redirect("/panel/profile/")
         check(b or (manager and page == "edit"))
-        if b and not p.subscribed and page != "edit":
-            messages.error(r, "فعّل الاشتراك الأول.")
-            return redirect(
-                "/panel/plans/?guide=brand"
-                if context.get("brand_walk")
-                else "/panel/plans/"
-            )
         o = get_object_or_404(people, pk=pk) if page == "invite" else None
         obj = get_object_or_404(camps, pk=pk) if page == "edit" else None
         fields = "title category description price kind city photo delivery"
@@ -1151,13 +1228,14 @@ def dashboard(r, page="", pk=None):
         if (
             form.is_valid()
             and obj
-            and obj.quantity < obj.deal_set.filter(status=3).count()
+            and obj.quantity < obj.deal_set.filter(status__in=[3, 7]).count()
         ):
             form.add_error("quantity", "العدد أقل من التعاقدات المقبولة.")
         if form.is_valid():
             with transaction.atomic():
                 d = form.save(commit=False)
                 if not manager:
+                    Profile.objects.select_for_update().get(pk=p.pk)
                     d.brand = p
                     if o:
                         d.direct = True
@@ -1168,8 +1246,29 @@ def dashboard(r, page="", pk=None):
                     elif r.POST.get("mode") == "closed":
                         d.state = "closed"
                     else:
-                        check(p.subscribed)
                         d.state = "pending" if cfg.moderation else "published"
+                if b:
+                    today = timezone.localdate()
+                    if (
+                        o
+                        and Campaign.objects.filter(
+                            brand=p, direct=True, created__date=today
+                        ).count()
+                        >= cfg.daily
+                    ):
+                        messages.error(r, "وصلت لحد الدعوات اليومي.")
+                        return redirect(r.path)
+                    if (
+                        not o
+                        and d.state in ("pending", "published")
+                        and camps.exclude(pk=d.pk)
+                        .filter(state__in=["pending", "published"], delivery__gte=today)
+                        .filter(Q(deadline=None) | Q(deadline__gte=today))
+                        .count()
+                        >= cfg.live_limit
+                    ):
+                        messages.error(r, "وصلت لحد الحملات المفتوحة.")
+                        return redirect(r.path)
                 d.save()
                 if not manager:
                     r.session["clear_draft"] = r.path
@@ -1224,7 +1323,18 @@ def dashboard(r, page="", pk=None):
         return show(rows=rows, collaboration_guide=page == "won" and not manager)
     if page == "deal":
         x = get_object_or_404(deals, pk=pk)
+        if not post and r.GET.get("thread") == "1":
+            return render(
+                r,
+                "thread.html",
+                dict(manager=manager, profile=p, x=x, thread=x.chat_set.order_by("pk")),
+            )
         if post:
+            if "unlock" in r.POST:
+                check(b)
+                return credits.unlock(r, p, pk)
+            if any(k in r.POST for k in ("chat", "mute", "hide")):
+                return credits.chat_action(r, p, pk, manager, cfg)
             if "finish" in r.POST or "stars" in r.POST:
                 check(not manager)
                 return finish_deal(r, p, x.pk)
@@ -1232,6 +1342,13 @@ def dashboard(r, page="", pk=None):
         peer = x.campaign.brand if c else x.creator
         opts = ([4, 5] if x.status not in [4, 5] else []) if manager else actions(p, x)
         return show(
+            thread=x.chat_set.order_by("pk"),
+            chat_open=cfg.chatting
+            and not x.muted
+            and x.status not in (4, 5)
+            and not x.completed
+            and x.creator.state == "active"
+            and x.campaign.brand.state == "active",
             d=x.campaign,
             x=x,
             peer=with_scores(Profile.objects.filter(pk=peer.pk)).get(),
@@ -1246,23 +1363,30 @@ def dashboard(r, page="", pk=None):
             else "",
         )
     if page == "plans" and manager and post and "manual" in r.POST:
-        who = get_object_or_404(brands, pk=r.POST["brand"])
-        k = int(r.POST["months"]) if r.POST["months"] in ("4", "12") else 0
-        ref = "".join(r.POST["reference"].split()).upper()[:65]
-        check(k and ref)
-        if Payment.objects.filter(reference=ref).exclude(status="rejected").exists():
-            messages.error(r, "الرقم المرجعي مسجّل.")
-            return redirect(r.path)
-        Payment.objects.create(
-            profile=who, months=k, egp=cfg.four if k == 4 else cfg.annual, reference=ref
-        )
-        return back(r, "plans/", "اتسجلت الدفعة للمراجعة")
+        brand = get_object_or_404(brands, pk=r.POST.get("brand"))
+        pack = get_object_or_404(Pack, enabled=True, pk=r.POST.get("package"))
+        ref = "".join(r.POST.get("reference", "").split()).upper()
+        if (
+            not 1 <= len(ref) <= 65
+            or Payment.objects.filter(reference=ref).exclude(status="rejected").exists()
+        ):
+            messages.error(r, "راجع رقم التحويل.")
+        else:
+            Payment.objects.create(
+                profile=brand,
+                reference=ref,
+                months=0,
+                egp=pack.price,
+                credits=pack.units,
+            )
+            event(r, "طلب دفع يدوي • " + brand.name)
+        return redirect(r.path)
     if page in ("plans", "settings"):
         if manager:
             form = editor(
                 r,
                 Site,
-                "four annual"
+                "welcome daily live_limit hours chatting filter_chat"
                 if page == "plans"
                 else "headline accent intro registration moderation",
                 cfg,
@@ -1281,13 +1405,20 @@ def dashboard(r, page="", pk=None):
             if r.GET.get("filter") in ("pending", "approved", "rejected"):
                 payments = payments.filter(status=r.GET["filter"])
             return show(
-                form=form, brands=brands, rows=payments if page == "plans" else []
+                form=form,
+                packs=Pack.objects.filter(enabled=True),
+                brands=brands,
+                rows=payments if page == "plans" else [],
             )
         check(b and page == "plans")
         return billing(r, p, context)
     if page == "history":
         check(manager)
-        return show(events=Event.objects.select_related("actor__profile").filter(title__icontains=q)[:150])
+        return show(
+            events=Event.objects.select_related("actor__profile").filter(
+                title__icontains=q
+            )[:150]
+        )
     if page in ("reports", "alerts"):
         if page == "reports":
             if post:

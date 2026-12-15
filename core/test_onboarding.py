@@ -27,9 +27,7 @@ class OnboardingTests(TestCase):
         self.assertContains(choice, "/panel/plans/?guide=brand")
         self.assertContains(self.client.get(path), 'data-onboarding=""')
         self.assertEqual(self.client.post(path, fields).url, path)
-        self.assertEqual(
-            self.client.get("/panel/new/?guide=brand").url, "/panel/plans/?guide=brand"
-        )
+        self.assertEqual(self.client.get("/panel/new/?guide=brand").status_code, 200)
         from .models import Profile
         from datetime import timedelta
         from django.utils import timezone

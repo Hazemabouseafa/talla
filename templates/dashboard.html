@@ -24,6 +24,6 @@
 {% elif brand_follow or brand_walk or creator_walk %}<div class=walkTools data-guide-page="{{ page }}"{% if brand_follow %} data-follow="{{ profile.pk }}" data-auto="{{ brand_walk|yesno:'1,0' }}"{% endif %}><a href="/panel/?guide=choose">طرق التعاون</a><button type=button class="btn guide" id=explain>اشرحلي الخطوات</button></div>{% endif %}
 {% if page %}<div class=bar><h2>{{ title }}</h2>
 {% if page == 'campaigns' and b %}<button class=solid data-go="new/">+ حملة جديدة</button>{% elif page == 'brands' %}<button class=solid data-go="addbrand/">+ براند جديد</button>{% else %}<button class=text onclick="history.back()">رجوع</button>{% endif %}</div>
-{% include 'pages.html' %}{% elif creator_choice %}{% include 'creator_choice.html' %}{% elif brand_choice %}{% include 'brand_choice.html' %}{% else %}{% if not manager %}{% include 'start.html' %}{% endif %}{% include 'overview.html' %}{% endif %}
+{% if b %}<div class=creditStrip><a href="/panel/contacts/">رصيد التواصل · <b>{{ balance }}</b></a><a href="/panel/plans/">شراء رصيد ←</a></div>{% endif %}{% include 'pages.html' %}{% elif creator_choice %}{% include 'creator_choice.html' %}{% elif brand_choice %}{% include 'brand_choice.html' %}{% else %}{% if not manager %}{% if b %}<a class=creditStrip href="/panel/plans/">رصيد التواصل · {{ balance }} <b>شراء رصيد ←</b></a>{% endif %}{% include 'start.html' %}{% endif %}{% include 'overview.html' %}{% endif %}
 {% if not manager %}<button class=text data-go="reports/">إبلاغ الإدارة</button>{% endif %}
 </div></div></div></div></body></html>

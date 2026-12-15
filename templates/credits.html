@@ -1,0 +1,19 @@
+{% if manager %}
+<section class="panel form">
+<div class=bar><h3>باقات التواصل</h3><a class=text href="/panel/plans/#prices">الحدود والشات وهدية التوثيق ←</a></div>
+<p>لعمل خصم، أضف باقة بالسعر المخفض وكود العرض. هتظهر بس للي يدخل الكود. إلغاء «متاحة للشراء» بيوقف البيع ويحافظ على الأرصدة والطلبات السابقة.</p>
+{% for pack in packforms %}<form method=post class="creditLine">{% csrf_token %}
+{% for field in pack %}<label>{{ field.label }}{{ field.as_widget }}</label>{% endfor %}
+<button class=solid name=pack value="{{ pack.instance.pk|default:'' }}">{% if pack.instance.pk %}حفظ{% else %}إضافة باقة{% endif %}</button></form>{% endfor %}
+</section>
+<form method=post class="panel form space">{% csrf_token %}<h3>إضافة أو رد أو خصم رصيد</h3>
+<label>البراند ورصيده<select required name=brand><option value="">اختار الحساب</option>{% for o in brands %}<option value="{{ o.pk }}">{{ o.name }} · #{{ o.pk }} · {{ o.total|default:0 }}</option>{% endfor %}</select></label>
+<label>العدد (اكتب قيمة سالبة للخصم)<input type=number required name=delta min=-100000 max=100000></label><label>سبب التعديل<input name=reason required maxlength=180></label>
+<button class=solid name=adjust>تأكيد التعديل</button></form>
+{% else %}
+<section class="panel form">{% if profile.subscribed %}<p>باقتك السابقة تتيح فتح التواصل بدون خصم حتى {{ profile.expiry|date:"Y-m-d" }}.</p>{% endif %}<h3>جهات اتصالي</h3><p>فتح التواصل مرة واحدة لكل صانعة محتوى، حتى لو اتعاونتوا تاني.</p>
+{% for e in entries %}{% if e.creator and e.creator.state == 'active' %}<div class=item>{% include 'avatar.html' with o=e.creator %}<a class=grow href="/panel/person/{{ e.creator.pk }}/">{{ e.creator.name }} ↗</a>{% if e.creator.phone %}<a class=solid rel="noopener noreferrer" target=_blank href="https://wa.me/{{ e.creator.phone }}">واتساب</a>{% endif %}</div>{% endif %}{% endfor %}</section>
+{% endif %}
+<section class="panel space"><h3>حركة رصيد التواصل</h3>
+{% if manager %}<form class=flex><input name=q value="{{ q }}" placeholder="البراند أو الموهبة أو السبب"><button class=outline>بحث</button></form>{% endif %}
+{% for e in entries %}<div class=item><div class=grow>{% if manager %}<a href="/panel/person/{{ e.brand.pk }}/">{{ e.brand.name }}</a> · {% endif %}{{ e.reason }} {% if e.creator %}· {{ e.creator.name }}{% endif %}<small>{{ e.created|date:"Y-m-d H:i" }}{% if manager %} · {{ e.actor.email|default:"النظام" }}{% endif %}</small></div><bdi class=tag>{{ e.delta|stringformat:"+d" }}</bdi></div>{% empty %}<p>لسه مفيش حركات.</p>{% endfor %}</section>

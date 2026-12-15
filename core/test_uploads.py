@@ -236,7 +236,7 @@ class UploadTests(TransactionTestCase):
         )
         self.assertTrue(bad.context["form"].errors.get("instagram"))
         self.client.force_login(self.brand.user)
-        self.assertContains(
+        self.assertNotContains(
             self.client.get(f"/panel/person/{self.creator.pk}/"),
             "https://www.instagram.com/studio",
         )

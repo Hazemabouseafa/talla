@@ -1,0 +1,5 @@
+<div class=messagesList>{% for m in thread %}<article class="bubble {% if profile.pk == m.sender_id %}mine{% endif %}">
+<small>{% if profile.pk == m.sender_id %}أنت{% elif m.sender_id == x.creator_id %}صانعة المحتوى{% else %}البراند{% endif %} · {{ m.created|date:"d/m H:i" }}</small>
+{% if not m.hidden or manager %}<div dir=auto>{{ m.body }}</div>{% else %}حجبت الإدارة الرسالة{% endif %}
+{% if manager %}<form method=post>{% csrf_token %}<button class=text name=hide value="{{ m.pk }}">{% if m.hidden %}إظهار{% else %}حجب{% endif %}</button></form>{% endif %}</article>
+{% empty %}<p>لسه مفيش رسائل.</p>{% endfor %}</div>

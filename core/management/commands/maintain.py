@@ -5,6 +5,7 @@ import logging
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections, connection
 from django.db.models import F
+from core.credits import expire
 from core.operations import Clip, archives, backups, backup, optimize
 
 log = logging.getLogger(__name__)
@@ -27,6 +28,7 @@ class Command(BaseCommand):
                     locked = cursor.fetchone()[0]
                 if locked:
                     try:
+                        expire()
                         copies = archives()
                         if time.time() > retry and (
                             not copies

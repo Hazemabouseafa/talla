@@ -27,6 +27,7 @@ STATES = [
     (4, "مرفوض"),
     (5, "ملغي"),
     (6, "تعديل مقترح"),
+    (7, "بانتظار فتح التواصل"),
 ]
 
 
@@ -133,6 +134,7 @@ def receipt_name(instance, filename):
 class Payment(models.Model):
     reason = models.CharField(max_length=240, blank=True)
     profile = models.ForeignKey(Profile, on_delete=models.PROTECT)
+    credits = models.PositiveIntegerField(default=0)
     months = models.PositiveIntegerField()
     egp = models.PositiveIntegerField()
     reference = models.CharField(max_length=65)
@@ -161,6 +163,20 @@ class Payment(models.Model):
 
 
 class Site(models.Model):
+    welcome = models.PositiveSmallIntegerField(
+        default=1, verbose_name="هدية توثيق البراند"
+    )
+    daily = models.PositiveSmallIntegerField(
+        default=5, verbose_name="حد الدعوات اليومي"
+    )
+    live_limit = models.PositiveSmallIntegerField(
+        default=5, verbose_name="حد الحملات المفتوحة"
+    )
+    hours = positive(default=72, verbose_name="مهلة فتح التواصل بالساعات")
+    chatting = models.BooleanField(default=True, verbose_name="تفعيل الشات")
+    filter_chat = models.BooleanField(
+        default=True, verbose_name="منع بيانات التواصل قبل الفتح"
+    )
     headline = models.CharField(max_length=42, default="موهبتك تستاهل")
     accent = models.CharField(max_length=32, default="تطلع للنور")
     intro = models.CharField(
@@ -175,6 +191,7 @@ class Site(models.Model):
 
 class Campaign(PortfolioMedia):
     media_field = "photo"
+    created = models.DateTimeField(default=timezone.now, null=True)
     brand = models.ForeignKey(Profile, on_delete=models.PROTECT)
     title = models.CharField(max_length=90)
     description = models.TextField(max_length=2500)
@@ -209,11 +226,13 @@ class Campaign(PortfolioMedia):
             and self.brand.state == "active"
             and (not self.deadline or self.deadline >= timezone.localdate())
             and self.delivery >= timezone.localdate()
-            and self.deal_set.filter(status=3).count() < self.quantity
+            and self.deal_set.filter(status__in=[3, 7]).count() < self.quantity
         )
 
 
 class Deal(models.Model):
+    muted = models.BooleanField(default=False)
+    until = models.DateTimeField(null=True)
     brand_done = models.BooleanField(default=False)
     creator_done = models.BooleanField(default=False)
 
@@ -246,7 +265,7 @@ class Deal(models.Model):
 
     @property
     def color(self):
-        return ["wait", "", "", "ok", "no", "no", "wait"][self.status]
+        return ["wait", "", "", "ok", "no", "no", "wait", "wait"][self.status]
 
 
 class Clip(PortfolioMedia):
@@ -263,7 +282,10 @@ class Clip(PortfolioMedia):
     def add_samples(cls, creator, videos):
         # Serialize concurrent uploads for this creator before writing the file.
         Profile.objects.select_for_update().only("pk").get(pk=creator.pk)
-        if cls.objects.filter(creator=creator).count() + len(videos) > cls.MAX_PER_CREATOR:
+        if (
+            cls.objects.filter(creator=creator).count() + len(videos)
+            > cls.MAX_PER_CREATOR
+        ):
             return None
         return [cls.objects.create(creator=creator, video=v) for v in videos]
 
@@ -351,3 +373,38 @@ class GoogleConfig(models.Model):
     sealed = models.BinaryField()
     owner = models.EmailField()
     updated = models.DateTimeField(auto_now=True)
+
+
+class Pack(models.Model):
+    code = models.CharField(
+        max_length=30, blank=True, verbose_name="كود العرض (اختياري)"
+    )
+    end = models.DateField(null=True, blank=True, verbose_name="آخر يوم للعرض")
+    units = positive(verbose_name="عدد التواصلات")
+    price = positive(verbose_name="السعر بالجنيه")
+    enabled = models.BooleanField(default=True, verbose_name="متاحة للشراء")
+
+
+class Entry(models.Model):
+    brand = models.ForeignKey(Profile, on_delete=models.PROTECT, related_name="ledger")
+    creator = models.ForeignKey(
+        Profile, null=True, on_delete=models.PROTECT, related_name="connections"
+    )
+    actor = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    delta = models.IntegerField()
+    reason = models.CharField(max_length=180)
+    key = models.CharField(max_length=120, unique=True, null=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["brand", "creator"], name="one_connection")
+        ]
+
+
+class Chat(models.Model):
+    deal = models.ForeignKey(Deal, on_delete=models.CASCADE)
+    sender = models.ForeignKey(Profile, on_delete=models.PROTECT)
+    body = models.CharField(max_length=1000)
+    hidden = models.BooleanField(default=False)
+    created = models.DateTimeField(auto_now_add=True)
