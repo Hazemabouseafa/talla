@@ -1,10 +1,10 @@
-{% if c %}<div class="walkTools"><span>معاينة بياناتك المحفوظة</span><a href="/panel/profile/">تعديل البروفايل</a></div>{% endif %}
+{% load public_fields %}{% if c %}<div class="walkTools"><span>معاينة بياناتك المحفوظة</span><a href="/panel/profile/">تعديل البروفايل</a></div>{% endif %}
 <section class="panel form talent">
 <div class=talentIntro>{% include "avatar.html" with o=person size="portrait" %}
 <div class=talentCopy><small>{% if person.role == "creator" %}صانعة محتوى UGC{% else %}براند{% endif %}</small>
-<h3>{% if b and person.pk not in unlocked %}{{ person.name|truncatewords:1 }}{% else %}{{ person.name }}{% endif %}</h3>{% include 'reputation.html' with o=person %}
-{% if person.role == "creator" %}<div class=traits><span>{{ person.get_category_display }}</span><span>{{ person.get_experience_display }}</span>{% if person.city %}<span>{{ person.city }}</span>{% endif %}</div>{% endif %}
-{% if person.bio and not hide_bio %}<p>{{ person.bio }}</p>{% endif %}
+<h3>{% if b and person.pk not in unlocked %}{% public_field person "name" True %}{% else %}{% public_field person "name" %}{% endif %}</h3>{% include 'reputation.html' with o=person %}
+{% if person.role == "creator" %}<div class=traits><span>{{ person.get_category_display }}</span><span>{{ person.get_experience_display }}</span>{% if person.city %}<span>{% public_field person "city" %}</span>{% endif %}</div>{% endif %}
+{% if person.bio %}<p>{% public_field person "bio" %}</p>{% endif %}
 {% if social_links %}<nav class=socialLinks aria-label="السوشيال ميديا">{% for label,link in social_links %}<a href="{{ link }}" dir=ltr target="_blank" rel="noopener noreferrer nofollow ugc">{{ label }} ↗</a>{% endfor %}</nav>{% endif %}</div></div>
 {% if person.role == "creator" %}<div class=booking><div><small>أجر الفيديو</small><strong>{% if person.price %}من {{ person.price }} جنيه{% else %}حسب الاتفاق{% endif %}</strong></div>
 {% if b and not form %}<button class="btn primary" data-go="invite/{{ person.pk }}/{% if brand_walk %}?guide=brand{% endif %}">دعوة للتعاون</button>

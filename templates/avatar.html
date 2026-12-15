@@ -1,1 +1,1 @@
-{% if o.photo %}<img alt="" class="{{ size|default:'photo' }}" style="object-fit:cover" src="/files/profile/{{ o.pk }}/">{% else %}<span class="mon {{ size }}">{{ o.name|first }}</span>{% endif %}
+{% if o.photo %}<img alt="" class="{{ size|default:'photo' }}" style="{% if o.role == 'creator' %}object-fit:contain;object-position:center;border-radius:0;background:#f5f2fa{% else %}object-fit:cover{% endif %}" src="/files/profile/{{ o.pk }}/">{% else %}<span class="mon {{ size }}">{{ o.name|first }}</span>{% endif %}

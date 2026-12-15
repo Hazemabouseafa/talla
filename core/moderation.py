@@ -6,7 +6,7 @@ from django import forms
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 
@@ -116,6 +116,31 @@ def detect(body, previous, terms):
     return ""
 
 
+def public_issues(fields, cfg):
+    """Check free text only. Private phone and network fields have separate rules."""
+    if not cfg.filter_chat:
+        return {}
+    previous = []
+    errors = {}
+    for key, value in fields.items():
+        if not value:
+            continue
+        reason = detect(value, previous, cfg.blocked_terms)
+        if reason:
+            errors[key] = reason
+        previous.insert(0, value)
+    return errors
+
+
+@transaction.atomic
+def public_attempt(r, cfg, source, reason):
+    p = Profile.objects.select_for_update().filter(user=r.user).first()
+    if p:
+        g = ChatGuard.objects.select_for_update().filter(member=p).first()
+        if not g or not g.restricted:
+            escalate(r, p, None, cfg, g, source + " • " + reason)
+
+
 def restricted(p, x, cfg):
     if not cfg.filter_chat or not p or x.status == 3:
         return None
@@ -153,6 +178,11 @@ def blocked(r, p, x, body, cfg):
     reason = detect(body, previous, cfg.blocked_terms)
     if not reason:
         return False
+    escalate(r, p, x, cfg, g, reason)
+    return True
+
+
+def escalate(r, p, x, cfg, g, reason):
     if not g:
         g = ChatGuard.objects.create(member=p)
     g.strikes += 1
@@ -167,18 +197,23 @@ def blocked(r, p, x, body, cfg):
             if g.review
             else f"حظر الشات لمدة {cfg.ban_hours} ساعة"
         )
+        location = f"طلب {x.pk} • " if x else ""
         Event.objects.create(
             actor=r.user,
             kind="report",
             title=action,
-            message=f"{action} • طلب {x.pk} • {reason} • راجع إدارة الشات",
+            message=f"{action} • {location}{reason} • راجع إدارة الشات",
         )
     g.save()
     record(g, r.user, reason, action, x)
     messages.error(
         r,
         action
-        + " — الرسالة ما اتبعتتش. اتفقوا على تفاصيل الشغل والأجر هنا مجانًا. تبادل بيانات التواصل متاح بعد فتح التواصل من طلة.",
+        + (
+            " — الرسالة ما اتبعتتش. اتفقوا على تفاصيل الشغل والأجر هنا مجانًا. تبادل بيانات التواصل متاح بعد فتح التواصل من طلة."
+            if x
+            else " — احذف بيانات التواصل والكلمات الممنوعة من النص وحاول تاني."
+        ),
     )
     return True
 
@@ -226,7 +261,8 @@ def panel(r, cfg, show):
             return redirect(r.path)
     people = Profile.objects.select_related("chatguard").annotate(
         total=Count(
-            "chatguard__incidents", filter=Q(chatguard__incidents__deal__isnull=False)
+            "chatguard__incidents",
+            filter=Q(chatguard__incidents__actor_id=F("user_id")),
         )
     )
     logs = ChatIncident.objects.select_related("guard__member", "actor").order_by("-pk")

@@ -1,4 +1,4 @@
-{% if page == 'people' or page == 'favorites' or page == 'campaigns' or page == 'brands' or page == 'direct' or page == 'applications' or page == 'won' or page == 'history' %}
+{% load public_fields %}{% if page == 'people' or page == 'favorites' or page == 'campaigns' or page == 'brands' or page == 'direct' or page == 'applications' or page == 'won' or page == 'history' %}
 <form class="tools flex">{% if brand_walk %}<input type=hidden name=guide value=brand>{% elif creator_walk %}<input type=hidden name=guide value=creator>{% endif %}<input name=q value="{{ q }}" placeholder="{% if collaboration_guide %}اسم الحملة أو الطرف التاني{% else %}بحث بالاسم{% endif %}">
 {% if page == 'people' or page == 'favorites' or page == 'campaigns' %}
 <select name=category aria-label="التخصص"><option value="">كل التخصصات</option>{% for n,cat in cats %}<option value="{{ n }}" {% if request.GET.category == n|stringformat:'s' %}selected{% endif %}>{{ cat }}</option>{% endfor %}</select>
@@ -11,25 +11,25 @@
 {% if page == 'people' or page == 'favorites' or page == 'brands' %}
 {% if manager and page == 'people' %}{% include "bulk.html" %}
 {% elif manager %}<div class=panel>{% include 'people.html' %}</div>{% else %}
-<div class=tiles>{% for o in people %}<article class=panel>{% include 'avatar.html' with size='poster' %}<h3>{% if b and o.pk not in unlocked %}{{ o.name|truncatewords:1 }}{% else %}{{ o.name }}{% endif %}</h3>{% include "reputation.html" %}<p>{{ o.get_category_display }} · {{ o.city }}<br>{{ o.get_experience_display }} · {% if o.price %}من {{ o.price }} جنيه{% else %}حسب الاتفاق{% endif %}</p><button class="outline wide" data-go="person/{{ o.pk }}/{% if brand_walk %}?guide=brand{% endif %}">عرض البروفايل</button></article>{% empty %}<p>مفيش نتائج مطابقة.</p>{% endfor %}</div>{% endif %}
+<div class=tiles>{% for o in people %}<article class=panel>{% include 'avatar.html' with size='poster' %}<h3>{% if b and o.pk not in unlocked %}{% public_field o "name" True %}{% else %}{% public_field o "name" %}{% endif %}</h3>{% include "reputation.html" %}<p>{{ o.get_category_display }} · {% public_field o "city" %}<br>{{ o.get_experience_display }} · {% if o.price %}من {{ o.price }} جنيه{% else %}حسب الاتفاق{% endif %}</p><button class="outline wide" data-go="person/{{ o.pk }}/{% if brand_walk %}?guide=brand{% endif %}">عرض البروفايل</button></article>{% empty %}<p>مفيش نتائج مطابقة.</p>{% endfor %}</div>{% endif %}
 {% elif page == 'campaigns' %}
-<div class=tiles>{% for d in camps %}<article class=panel>{% include 'product.html' with size='poster' %}<h3>{{ d.title }}</h3><small>{{ d.brand.name }} {% include "reputation.html" with o=d.brand %} · {{ d.get_state_display }}</small><p>{{ d.get_category_display }} · {{ d.price }} جنيه للفيديو<br>العدد المطلوب {{ d.quantity }}</p><button class="outline wide" data-go="campaign/{{ d.pk }}/{% if creator_walk %}?guide=creator{% elif brand_walk %}?guide=brand{% endif %}">تفاصيل الحملة</button>{% if not c %}<button class="text wide" data-go="edit/{{ d.pk }}/">إدارة الحملة</button>{% endif %}</article>{% empty %}<p>مفيش حملات مطابقة حاليًا.</p>{% endfor %}</div>
+<div class=tiles>{% for d in camps %}<article class=panel>{% include 'product.html' with size='poster' %}<h3>{% public_field d "title" %}</h3><small>{% public_field d.brand "name" %} {% include "reputation.html" with o=d.brand %} · {{ d.get_state_display }}</small><p>{{ d.get_category_display }} · {{ d.price }} جنيه للفيديو<br>العدد المطلوب {{ d.quantity }}</p><button class="outline wide" data-go="campaign/{{ d.pk }}/{% if creator_walk %}?guide=creator{% elif brand_walk %}?guide=brand{% endif %}">تفاصيل الحملة</button>{% if not c %}<button class="text wide" data-go="edit/{{ d.pk }}/">إدارة الحملة</button>{% endif %}</article>{% empty %}<p>مفيش حملات مطابقة حاليًا.</p>{% endfor %}</div>
 {% elif page == 'direct' or page == 'applications' or page == 'won' %}
 <div class="panel form">{% include 'rows.html' %}</div>
 {% elif page == 'deal' or page == 'campaign' %}
-<div class="panel form"{% if brand_follow %} data-source="{% if d.direct %}direct{% else %}campaign{% endif %}" data-state="{{ d.state }}" data-status="{{ x.status }}"{% endif %}>{% include 'product.html' with size='poster' %}<div class=bar><h3>{{ d.title }}</h3>{% if x %}<span class="tag {{ x.color }}">{{ x.label }}</span>{% endif %}</div>
-<small>{{ d.brand.name }} {% if not x %}{% include "reputation.html" with o=d.brand %}{% endif %} · {{ d.get_category_display }} · {{ d.kind }} · {{ d.city|default:'كل المحافظات' }}</small><p class=description>{{ d.description }}</p>
+<div class="panel form"{% if brand_follow %} data-source="{% if d.direct %}direct{% else %}campaign{% endif %}" data-state="{{ d.state }}" data-status="{{ x.status }}"{% endif %}>{% include 'product.html' with size='poster' %}<div class=bar><h3>{% public_field d "title" %}</h3>{% if x %}<span class="tag {{ x.color }}">{{ x.label }}</span>{% endif %}</div>
+<small>{% public_field d.brand "name" %} {% if not x %}{% include "reputation.html" with o=d.brand %}{% endif %} · {{ d.get_category_display }} · {% public_field d "kind" %} · {% if d.city %}{% public_field d "city" %}{% else %}كل المحافظات{% endif %}</small><p class=description>{% public_field d "description" %}</p>
 {% if not x.counter %}<b>{{ d.price }} جنيه للفيديو</b>{% endif %}{% if d.deadline %}<p>آخر يوم للتقديم • {{ d.deadline|date:'Y-m-d' }}</p>{% endif %}<p>التسليم • {{ d.delivery|date:'Y-m-d' }}</p>
 {% if x %}
-{% if not c %}<a class="applicantLink" href="/panel/person/{{ x.creator.pk }}/" target="_blank" rel="noopener">بروفايل {% if b and x.creator.pk not in unlocked %}{{ x.creator.name|truncatewords:1 }}{% else %}{{ x.creator.name }}{% endif %} ↗</a>{% endif %}
-{% if x.counter %}<div class="payChange"><strong>الأجر الأصلي {{ d.price }} جنيه للفيديو</strong><br><strong>{% if x.status == 3 %}الأجر المتفق عليه{% else %}الأجر المقترح{% endif %} {{ x.counter }} جنيه للفيديو</strong>{% if x.note %}<p>{{ x.note }}</p>{% endif %}{% if b and x.status == 6 %}<small>رفض العرض بينهي الدعوة، ومش بيرجّعها للأجر الأصلي.</small>{% endif %}</div>{% endif %}
+{% if not c %}<a class="applicantLink" href="/panel/person/{{ x.creator.pk }}/" target="_blank" rel="noopener">بروفايل {% if b and x.creator.pk not in unlocked %}{% public_field x.creator "name" True %}{% else %}{% public_field x.creator "name" %}{% endif %} ↗</a>{% endif %}
+{% if x.counter %}<div class="payChange"><strong>الأجر الأصلي {{ d.price }} جنيه للفيديو</strong><br><strong>{% if x.status == 3 %}الأجر المتفق عليه{% else %}الأجر المقترح{% endif %} {{ x.counter }} جنيه للفيديو</strong>{% if x.note %}<p>{% public_field x "note" %}</p>{% endif %}{% if b and x.status == 6 %}<small>رفض العرض بينهي الدعوة، ومش بيرجّعها للأجر الأصلي.</small>{% endif %}</div>{% endif %}
 {% if 3 in opts %}<p>القبول بيحجز المكان. فتح واتساب لأول مرة بيحتاج رصيد من البراند خلال {{ site.hours }} ساعة.</p>{% endif %}
 <form class="flex dealActions" method=post>{% csrf_token %}{% for n in opts %}{% if n != 6 %}<button class="{% if n == 3 %}solid{% else %}outline{% endif %}" name=status value="{{ n }}">{% if b and x.status == 6 and n == 3 %}قبول الأجر المقترح{% elif b and x.status == 6 and n == 4 %}رفض وإنهاء الدعوة{% elif n == 1 %}مراجعة{% elif n == 2 %}قائمة مختصرة{% elif n == 3 %}قبول{% elif n == 4 %}رفض{% else %}إلغاء{% endif %}</button>{% endif %}{% endfor %}</form>
 {% if 6 in opts %}<form method=post>{% csrf_token %}<label>اقتراح أجر مختلف بالجنيه<input required name=counter type=number value="{{ d.price }}" min=1></label><textarea name=note maxlength=300 placeholder="ملاحظاتك"></textarea><button name=status value=6 class="solid wide">طلب تعديل</button></form>{% endif %}
 {% include 'chat.html' %}
 {% if collaboration_guide %}
 <section class=contactPeer>
-<h3>التعاون مع {{ peer.name }}</h3>{% include 'reputation.html' with o=peer %}
+<h3>التعاون مع {% public_field peer "name" %}</h3>{% include 'reputation.html' with o=peer %}
 {% if phone %}<p>اتفقوا على موعد التسليم وطريقة إرسال المحتوى. الرسالة مش هتتبعت إلا لما تضغط إرسال في واتساب.</p>
 <a class="btn primary" href="https://wa.me/{{ phone }}" target=_blank rel="noopener noreferrer">التواصل عبر واتساب</a>
 {% else %}<p class=noContact>التواصل على واتساب مش متاح حاليًا. ارجع للتعاون بعدين أو بلّغ الإدارة لو المشكلة مستمرة.</p>{% endif %}
@@ -38,7 +38,7 @@
 {% if x.completed %}
 <h3>التعاون اكتمل</h3>
 {% if my_rating %}<p>تقييمك للتجربة {{ my_rating.stars }} من ٥</p>
-{% else %}<form method=post>{% csrf_token %}<label>إيه تقييمك للتعاون مع {{ peer.name }}؟
+{% else %}<form method=post>{% csrf_token %}<label>إيه تقييمك للتعاون مع {% public_field peer "name" %}؟
 <select name=stars required><option value="">اختار تقييم من ٥</option>{% for i in "54321" %}<option value="{{ i }}">{{ i }} من ٥</option>{% endfor %}</select></label>
 <small>التقييم مرة واحدة وبيظهر ضمن متوسط تقييمات الحساب.</small><button class="btn primary">إرسال التقييم</button></form>{% endif %}
 {% elif confirmed %}<p>أكدت انتهاء التعاون. التقييم هيفتح لما الطرف التاني يأكد كمان.</p>
@@ -54,7 +54,7 @@
 {% elif page == 'storage' %}{% include "storage.html" %}
 {% elif page == 'addbrand' %}
 <form method=post class="panel form">{% csrf_token %}<label>اسم البراند<input required name=name></label><label>البريد المرتبط بحساب Google<input required name=email type=email></label><button class=solid>حجز الحساب</button></form>
-{% elif page == 'inbox' %}<section class=panel><h3>آخر المحادثات</h3>{% for x in rows %}<a class=item href="/panel/deal/{{ x.pk }}/#chat">{% include 'avatar.html' with o=x.creator %}<div class=grow>{{ x.campaign.title }} · #{{ x.pk }}<small>{% if not b %}{{ x.campaign.brand.name }} {% endif %}{% if not c %}{{ x.creator.name|truncatewords:1 }}{% endif %} · {{ x.last_chat|date:"d/m H:i" }}</small></div><span class=tag>{{ x.label }}</span></a>{% empty %}<p>ابدأ المحادثة من تفاصيل دعوة أو طلب تقديم.</p>{% endfor %}</section>
+{% elif page == 'inbox' %}<section class=panel><h3>آخر المحادثات</h3>{% for x in rows %}<a class=item href="/panel/deal/{{ x.pk }}/#chat">{% include 'avatar.html' with o=x.creator %}<div class=grow>{% public_field x.campaign "title" %} · #{{ x.pk }}<small>{% if not b %}{% public_field x.campaign.brand "name" %} {% endif %}{% if not c %}{% public_field x.creator "name" True %}{% endif %} · {{ x.last_chat|date:"d/m H:i" }}</small></div><span class=tag>{{ x.label }}</span></a>{% empty %}<p>ابدأ المحادثة من تفاصيل دعوة أو طلب تقديم.</p>{% endfor %}</section>
 {% elif page == 'moderation' %}{% include 'moderation.html' %}
 {% elif page == 'credits' or page == 'contacts' %}{% include 'credits.html' %}
 {% elif page == 'plans' %}
@@ -69,6 +69,6 @@
 {% if manager and page == 'reports' or manager and page == 'alerts' and not e.target %}<form method=post>{% csrf_token %}<button name=pk value="{{ e.pk }}" class=text>{% if page == 'alerts' %}سحب{% elif e.closed %}إعادة فتح{% else %}تم الحل{% endif %}</button></form>{% endif %}</div>{% empty %}<p>مفيش عناصر حاليًا.</p>{% endfor %}</div>
 {% endif %}
 {% if form and page != 'profile' or form and manager %}<form method=post class="panel form" enctype="multipart/form-data">{% csrf_token %}
-{% if page == 'invite' %}<h3>دعوة {% if b and person.pk not in unlocked %}{{ person.name|truncatewords:1 }}{% else %}{{ person.name }}{% endif %}</h3>{% endif %}
+{% if page == 'invite' %}<h3>دعوة {% if b and person.pk not in unlocked %}{% public_field person "name" True %}{% else %}{% public_field person "name" %}{% endif %}</h3>{% endif %}
 {% if page == 'plans' %}<h3>إعدادات التواصل والحدود</h3>{% endif %}{{ form.as_p }}<button class="solid wide">{% if page == 'invite' %}إرسال الدعوة{% elif page == 'new' %}نشر الحملة{% else %}حفظ التغييرات{% endif %}</button>
 {% if b and page == 'new' %}<button name=mode value=draft class="outline wide">حفظ مسودة</button>{% elif b and page == 'edit' %}<button name=mode value=closed class="outline wide">إغلاق الحملة</button>{% endif %}</form>{% endif %}

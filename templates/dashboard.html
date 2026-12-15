@@ -1,4 +1,4 @@
-<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="/static/talla.svg"><title>{{ title }} | طلّة</title><link rel=stylesheet href="/static/site.css"><link rel=stylesheet href="/static/panel.css"><script src="/static/ui.js" defer></script>
+{% load public_fields %}<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="/static/talla.svg"><title>{{ title }} | طلّة</title><link rel=stylesheet href="/static/site.css"><link rel=stylesheet href="/static/panel.css"><script src="/static/ui.js" defer></script>
 {% if not manager and not page or page == 'profile' or brand_follow or brand_walk or creator_walk or creator_choice or collaboration_guide %}<link rel=stylesheet href="/static/vendor/driver.css"><script defer src="/static/vendor/driver.js.iife.js"></script>{% endif %}
 <link rel=stylesheet href="/static/vendor/buttons.css"><link rel=stylesheet href="/static/workspace.css"><script defer src="/static/country.js"></script><script defer src="/static/workspace.js"></script>
 <link rel="stylesheet" href="/static/studio.css"><script defer src="/static/studio.js"></script>
@@ -12,7 +12,7 @@
 <div class=inner>{% if manager %}<div hidden class="update" role=status data-last="{{ last_request }}" data-count="{{ pending_count }}" id=paymentUpdate><span></span><a href="/panel/plans/?filter=pending">مراجعة الطلبات ←</a></div>{% endif %}{% for message in messages %}<div role=status class="panel space">{{ message }}</div>{% endfor %}
 {% if latest_accepted %}
 <section class="acceptedShortcut" data-latest="{{ latest_accepted.pk }}" data-owner="{{ profile.pk }}">
-<div><small>آخر تعاون مقبول</small><h3>{{ latest_accepted.campaign.title }}</h3><span>مع {% if c %}{{ latest_accepted.campaign.brand.name }}{% else %}{{ latest_accepted.creator.name }}{% endif %}</span></div>
+<div><small>آخر تعاون مقبول</small><h3>{% public_field latest_accepted.campaign "title" %}</h3><span>مع {% if c %}{% public_field latest_accepted.campaign.brand "name" %}{% else %}{% public_field latest_accepted.creator "name" %}{% endif %}</span></div>
 <a class="btn primary" href="/panel/won/?guide=accepted">التعاونات المقبولة</a>
 </section>
 {% endif %}

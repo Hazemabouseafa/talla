@@ -480,7 +480,10 @@ def decide(r, p, pk, manager):
         check(val.isdecimal() and 0 < int(val) <= 100000000)
         x.counter = int(val)
         x.note = r.POST.get("note", "")[:300]
-        if site().filter_chat and credits.contact(x.note):
+        cfg = site()
+        issues = moderation.public_issues({"note": x.note}, cfg)
+        if issues:
+            moderation.public_attempt(r, cfg, "تعديل أجر الدعوة", issues["note"])
             messages.error(r, "احذف بيانات التواصل من الملاحظة.")
             return redirect(r.path)
     if n == 3 and not credits.connected(x):
@@ -567,10 +570,27 @@ def editor(r, model, fields, obj=None, *, default_city="", files=None):
             attrs={"accept": "image/png,image/jpeg,image/webp"}
         )
     if f.is_valid():
-        if model in (Profile, Campaign) and site().filter_chat:
-            for k in ("name", "bio", "title", "description", "kind", "city"):
-                if k in f.cleaned_data and credits.contact(f.cleaned_data[k] or ""):
-                    f.add_error(k, "احذف بيانات التواصل من النص.")
+        if model in (Profile, Campaign):
+            cfg = site()
+            keys = (
+                ("name", "bio", "city")
+                if model is Profile
+                else ("title", "description", "kind", "city")
+            )
+            issues = moderation.public_issues(
+                {k: f.cleaned_data.get(k) for k in keys}, cfg
+            )
+            for k, reason in issues.items():
+                f.add_error(
+                    k, reason + " — احذف بيانات التواصل أو الكلمات الممنوعة من النص."
+                )
+            if issues and not admin(r.user):
+                source = (
+                    "البروفايل"
+                    if model is Profile
+                    else ("دعوة مباشرة" if "/invite/" in r.path else "حملة")
+                )
+                moderation.public_attempt(r, cfg, source, next(iter(issues.values())))
         if model is Profile and "instagram" in f.fields:
             links = dict(f.instance.social_links)
             for key in NETWORKS:
@@ -1164,7 +1184,6 @@ def dashboard(r, page="", pk=None):
                     r, r.path[7:], "تم تحديث الملف الشخصي", o if manager else None
                 )
         return show(
-            hide_bio=b and o.pk not in context["unlocked"] and credits.contact(o.bio),
             person=with_scores(Profile.objects.filter(pk=o.pk)).get(),
             insights=insights(o) if o.role == "creator" and editing else None,
             social_links=[
@@ -1186,6 +1205,9 @@ def dashboard(r, page="", pk=None):
     if page == "addbrand":
         check(manager)
         if post:
+            if moderation.public_issues({"name": r.POST.get("name", "")[:100]}, cfg):
+                messages.error(r, "احذف بيانات التواصل من اسم البراند.")
+                return redirect(r.path)
             try:
                 email = forms.EmailField().clean(r.POST.get("email"))
             except forms.ValidationError:

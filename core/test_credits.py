@@ -212,6 +212,64 @@ class Credits(TestCase):
         self.assertEqual(self.x.status, 5)
         self.assertTrue(self.camp.available)
 
+    def test_public_contact_filter(self):
+        from .models import ChatIncident
+
+        Site.objects.update(blocked_terms="forbiddenword")
+        fields = dict(
+            title="New",
+            category=1,
+            description="صفر واحد صفر واحد اتنين تلاتة أربعة",
+            kind="Review",
+            price=50,
+            city="",
+            delivery=timezone.localdate(),
+            quantity=1,
+        )
+        for path in (
+            "/panel/new/",
+            f"/panel/invite/{self.c.pk}/",
+            f"/panel/edit/{self.camp.pk}/",
+        ):
+            response = self.client.post(path, fields)
+            self.assertIn("description", response.context["form"].errors)
+        self.assertEqual(Campaign.objects.count(), 1)
+        self.assertEqual(ChatIncident.objects.count(), 3)
+        self.assertTrue(self.b.chatguard.restricted)
+        self.client.force_login(self.c.user)
+        data = dict(
+            name="Artist",
+            phone=self.c.phone,
+            category=1,
+            experience="new",
+            city="القاهرة",
+            bio="forbiddenword",
+            instagram="@artist",
+        )
+        response = self.client.post("/panel/profile/", data)
+        self.assertIn("bio", response.context["form"].errors)
+        self.client.post("/panel/profile/", dict(data, bio="الفيديو 1500 جنيه"))
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.bio, "الفيديو 1500 جنيه")
+        self.assertIn("instagram", self.c.social_links)
+        self.camp.direct = True
+        self.camp.save()
+        self.client.post(self.url, dict(status=6, counter=300, note="forbiddenword"))
+        self.x.refresh_from_db()
+        self.assertEqual(self.x.status, 0)
+
+    def test_legacy_fields_and_creator_photo(self):
+        Profile.objects.filter(pk=self.c.pk).update(
+            bio="واتساب 01012345678", photo="portfolio/old.png"
+        )
+        response = self.client.get(f"/panel/person/{self.c.pk}/")
+        self.assertNotContains(response, "01012345678")
+        self.assertContains(response, "object-fit:contain")
+        self.assertContains(self.client.get("/panel/people/"), "object-fit:contain")
+        Campaign.objects.update(description="@contact_old")
+        self.client.force_login(self.c.user)
+        self.assertNotContains(self.client.get(self.url), "@contact_old")
+
     def test_free_invitation_and_limit(self):
         Site.objects.update(daily=1)
         path = f"/panel/invite/{self.c.pk}/"

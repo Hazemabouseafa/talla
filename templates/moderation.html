@@ -1,6 +1,6 @@
 <section class="panel form">
 <div class=bar><h3>قواعد الشات</h3><span class=tag>{% if site.filter_chat %}الفلتر شغّال{% else %}الفلتر متوقف{% endif %}</span></div>
-<p>قبل فتح التواصل، بنمنع أرقام الموبايل والروابط وحسابات السوشيال. بنراجع آخر ١٤ رسالة لنفس المرسل في الطلب خلال ١٠ دقايق عشان نكتشف الأرقام المتقسمة.</p>
+<p>الفلتر بيشمل البروفايلات والحملات والدعوات وملاحظات الأجر، وبيحسب محاولة واحدة لكل نموذج مخالف. في الشات قبل فتح التواصل، بنمنع أرقام الموبايل والروابط وحسابات السوشيال. بنراجع آخر ١٤ رسالة لنفس المرسل في الطلب خلال ١٠ دقايق عشان نكتشف الأرقام المتقسمة.</p>
 <details {% if rules.errors %}open{% endif %}><summary>تعديل الفلتر والعقوبات</summary>
 <form method=post>{% csrf_token %}{{ rules.as_p }}
 <small>أول محاولة تنبيه، وبعدها تحذير لحد حدّ الحظر. تكرار الحظر بيوقف الإرسال لحين المراجعة. تعطيل الفلتر يعلّق تطبيق العقوبات من غير مسحها. القواعد دي ما بتطبقش على طرفين فتحوا التواصل.</small>
@@ -20,7 +20,7 @@
 {% if accounts.has_next %}<a href="{% querystring members=accounts.next_page_number %}">التالي</a>{% endif %}
 </section>
 <section class="panel space"><h3>سجل المخالفات والإجراءات</h3>
-{% for i in incidents %}<div class=item><div class=grow><strong>{{ i.guard.member.name }} · {{ i.action }}</strong><small>{{ i.created|date:"Y-m-d H:i" }} · {{ i.reason }}{% if not i.deal_id %} · {{ i.actor.email|default:i.actor.username }}{% endif %}</small></div>{% if i.deal_id %}<a class=text href="/panel/deal/{{ i.deal_id }}/#chat">طلب #{{ i.deal_id }}</a>{% endif %}</div>{% empty %}<p>مفيش محاولات مسجلة.</p>{% endfor %}
+{% for i in incidents %}<div class=item><div class=grow><strong>{{ i.guard.member.name }} · {{ i.action }}</strong><small>{{ i.created|date:"Y-m-d H:i" }} · {{ i.reason }}{% if i.actor_id != i.guard.member.user_id %} · {{ i.actor.email|default:i.actor.username }}{% endif %}</small></div>{% if i.deal_id %}<a class=text href="/panel/deal/{{ i.deal_id }}/#chat">طلب #{{ i.deal_id }}</a>{% endif %}</div>{% empty %}<p>مفيش محاولات مسجلة.</p>{% endfor %}
 {% if incidents.has_previous %}<a href="{% querystring logs=incidents.previous_page_number %}">السابق</a>{% endif %}
 {% if incidents.has_next %}<a href="{% querystring logs=incidents.next_page_number %}">التالي</a>{% endif %}
 </section>

@@ -1,5 +1,3 @@
-import re
-import unicodedata
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -17,17 +15,6 @@ def balance(p):
 
 def connected(d):
     return Entry.objects.filter(brand=d.campaign.brand, creator=d.creator).exists()
-
-
-def contact(text):
-    text = unicodedata.normalize("NFKC", text).lower()
-    return bool(
-        re.search(
-            r"@|https?[:/]|www\.|(?:wa|t)\.me|(?:instagram|facebook|tiktok|snapchat|telegram)\s*[.:/]|[a-z0-9-]+\.(?:com|net|org|cc|eg|io)\b",
-            text,
-        )
-        or re.search(r"(?:\d[\W_]*){7}", text)
-    )
 
 
 @transaction.atomic
