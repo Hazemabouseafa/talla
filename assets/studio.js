@@ -82,9 +82,10 @@
 
 document.querySelectorAll('input[name=video][data-max]').forEach(field=>{
   field.addEventListener('change',()=>{
-    const tooBig=field.files[0]?.size>Number(field.dataset.max);
-    field.setCustomValidity(tooBig?'اختاري فيديو حجمه ٢٠٠ ميجا أو أقل.':'');
-    if(tooBig)field.reportValidity();
+    const tooBig=Array.from(field.files).some(file=>file.size>Number(field.dataset.max));
+    const slots=Number(field.dataset.slots || 1);
+    field.setCustomValidity(field.files.length>slots ? 'عدد الفيديوهات المتاحة للإضافة: '+slots : tooBig?'اختاري فيديو حجمه ٢٠٠ ميجا أو أقل.':'');
+    if(!field.validity.valid)field.reportValidity();
   });
 });
 

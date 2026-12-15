@@ -254,13 +254,18 @@ class Clip(PortfolioMedia):
     MAX_BYTES = 200 * 1024 * 1024
 
     @classmethod
-    @transaction.atomic
     def add_sample(cls, creator, video):
+        saved = cls.add_samples(creator, [video])
+        return saved[0] if saved else None
+
+    @classmethod
+    @transaction.atomic
+    def add_samples(cls, creator, videos):
         # Serialize concurrent uploads for this creator before writing the file.
         Profile.objects.select_for_update().only("pk").get(pk=creator.pk)
-        if cls.objects.filter(creator=creator).count() >= cls.MAX_PER_CREATOR:
+        if cls.objects.filter(creator=creator).count() + len(videos) > cls.MAX_PER_CREATOR:
             return None
-        return cls.objects.create(creator=creator, video=video)
+        return [cls.objects.create(creator=creator, video=v) for v in videos]
 
     processed_name = models.CharField(max_length=160, blank=True)
     media_field = "video"

@@ -502,7 +502,8 @@ LABELS = dict(
 )
 
 
-def editor(r, model, fields, obj=None, *, default_city=""):
+def editor(r, model, fields, obj=None, *, default_city="", files=None):
+    files = r.FILES if files is None else files
     form = modelform_factory(
         model,
         fields=fields.split(),
@@ -512,7 +513,7 @@ def editor(r, model, fields, obj=None, *, default_city=""):
             for k in ["delivery", "deadline", "expiry"]
         },
     )
-    f = form(r.POST or None, r.FILES or None, instance=obj)
+    f = form(r.POST or None, files or None, instance=obj)
     if model is Profile and "city" in f.fields:
         f.fields["city"] = GovernorateField(obj.city if obj else "")
         for key in NETWORKS:
@@ -545,7 +546,7 @@ def editor(r, model, fields, obj=None, *, default_city=""):
                         links.pop(key, None)
             f.instance.social_links = links
         for k in ["photo", "video"]:
-            if k in r.FILES and r.FILES[k].size > (
+            if k in files and files[k].size > (
                 Clip.MAX_BYTES if k == "video" else 5 * 1024**2
             ):
                 f.add_error(
@@ -555,17 +556,17 @@ def editor(r, model, fields, obj=None, *, default_city=""):
                     else "حجم الصورة أكبر من ٥ ميجا.",
                 )
         if (
-            "photo" in r.FILES
+            "photo" in files
             and f.cleaned_data.get("photo")
             and f.cleaned_data["photo"].image.format not in ("PNG", "JPEG", "WEBP")
         ):
             f.add_error("photo", "اختار صورة PNG أو JPEG أو WebP.")
-        if "photo" in r.FILES and "photo" in f.cleaned_data and "photo" not in f.errors:
+        if "photo" in files and "photo" in f.cleaned_data and "photo" not in f.errors:
             from .operations import compress_photo
 
-            f.instance.photo = compress_photo(r.FILES["photo"])
-        if "video" in r.FILES and model == Clip:
-            v = r.FILES["video"]
+            f.instance.photo = compress_photo(files["photo"])
+        if "video" in files and model == Clip:
+            v = files["video"]
             header = v.read(16)
             v.seek(0)
             if not (
@@ -1033,22 +1034,29 @@ def dashboard(r, page="", pk=None):
                     if not clip_id.isdecimal():
                         raise Http404
                     replacement = get_object_or_404(Clip, pk=clip_id, creator=p)
-                vf = editor(r, Clip, "video")
+                videos = r.FILES.getlist("video")
+                if len(videos) > (1 if replacement else Clip.MAX_PER_CREATOR):
+                    messages.error(r, "عدد الفيديوهات أكبر من المسموح.")
+                    return redirect(r.path + "#portfolio")
+                for video in videos or [None]:
+                    vf = editor(r, Clip, "video", files={"video": video})
+                    if not vf.is_valid():
+                        break
                 if vf.is_valid():
                     if replacement:
                         replacement.video = vf.cleaned_data["video"]
                         replacement.processed_name = ""
                         replacement.save(update_fields=["video", "processed_name"])
                         return back(r, "profile/#portfolio", "تم استبدال الفيديو")
-                    if Clip.add_sample(p, vf.cleaned_data["video"]) is None:
+                    if not Clip.add_samples(p, videos):
                         messages.info(
                             r,
-                            "وصلتي للحد الأقصى. استبدلي فيديو أو احذفي واحد قبل إضافة فيديو جديد.",
+                            "مفيش أماكن كفاية. اختاري عدد أقل أو استبدلي فيديو موجود.",
                         )
                         return redirect("/panel/profile/#portfolio")
                     if onboarding:
                         r.session["creator_guide"] = "finish"
-                    return back(r, "profile/", "تم رفع الفيديو")
+                    return back(r, "profile/#portfolio", f"تم رفع {len(videos)} من نماذج شغلك")
                 if onboarding:
                     r.session["creator_guide"] = "video"
                 messages.error(
@@ -1079,6 +1087,7 @@ def dashboard(r, page="", pk=None):
             ],
             max_video_bytes=Clip.MAX_BYTES,
             clip_limit=Clip.MAX_PER_CREATOR,
+            remaining_clips=Clip.MAX_PER_CREATOR - o.clip_set.count() if c else 0,
             onboarding=onboarding,
             form=form,
             clips=o.clip_set.annotate(play_count=models.Count("plays"))

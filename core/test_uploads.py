@@ -144,6 +144,26 @@ class UploadTests(TransactionTestCase):
         self.brand.save()
         self.assertFalse(shared.storage.exists(shared.name))
 
+    def test_multiple_samples(self):
+        self.client.force_login(self.creator.user)
+        path = "/panel/profile/"
+
+        def send(*files):
+            return self.client.post(path, {"upload": "", "video": list(files)})
+
+        self.assertContains(self.client.get(path), 'multiple data-slots="3"')
+        send(video())
+        first = self.creator.clip_set.get()
+        send(video(), SimpleUploadedFile("bad.mp4", b"broken"))
+        send(video(), video(), video())
+        self.assertEqual(self.creator.clip_set.count(), 1)
+        self.assertRedirects(
+            send(video(), video()), path + "#portfolio", fetch_redirect_response=False
+        )
+        self.assertEqual(self.creator.clip_set.count(), 3)
+        first.refresh_from_db()
+        self.assertNotContains(self.client.get(path), "id=uploadSample")
+
     def test_three_video_limit_and_replacement(self):
         self.client.force_login(self.creator.user)
         path = "/panel/profile/"

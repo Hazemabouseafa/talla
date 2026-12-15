@@ -221,7 +221,7 @@
     save.popover.onNextClick = () => profile.requestSubmit();
     if (upload) {
       video.element = '#uploadSample';
-      video.popover.description = 'اختاري فيديو من تصويرك واضغطي رفع الفيديو. تقدري تضيفي لحد ٣ فيديوهات. تقدري كمان ترفعيه بعدين من نماذج شغلي.';
+      video.popover.description = 'اختاري فيديو أو أكتر من تصويرك واضغطي رفع الملفات المختارة. الحد الأقصى ٣ فيديوهات. تقدري كمان ترفعيه بعدين من نماذج شغلي.';
       video.popover.nextBtnText = 'هرفعه بعدين';
       video.popover.onNextClick = () => {
         if (upload.elements.video.files.length) upload.requestSubmit(upload.querySelector('[name=upload]'));

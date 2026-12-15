@@ -17,8 +17,8 @@
 </form>
 {% if c %}<section class="panel form" id=portfolio><div class=bar id=sampleCount><h3>نماذج شغلي</h3><span class="tag">{{ clips|length }} من {{ clip_limit }} فيديوهات</span></div>
 {% if clips|length < clip_limit %}
-<p>اختاري فيديو من تصويرك يوضّح أسلوبك. احفظي تغييرات البروفايل قبل رفع الفيديو.</p>
-<h4>إضافة فيديو جديد</h4><form id=uploadSample method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٢٠٠ ميجا<input type=file data-max="{{ max_video_bytes }}" name=video accept="video/mp4,video/webm" required></label><button class="btn primary" name=upload>رفع الفيديو</button></form>
+<p>تقدري ترفعي فيديوهات مع بعض أو واحد واحد. الأماكن المتاحة دلوقتي: {{ remaining_clips }}. احفظي تغييرات البروفايل قبل رفع الفيديو.</p>
+<h4>إضافة لنماذج شغلي</h4><form id=uploadSample method=post enctype="multipart/form-data">{% csrf_token %}<label>MP4 أو WebM حتى ٢٠٠ ميجا لكل فيديو<input type=file {% if remaining_clips > 1 %}multiple{% endif %} data-slots="{{ remaining_clips }}" data-max="{{ max_video_bytes }}" name=video accept="video/mp4,video/webm" required></label><button class="btn primary" name=upload>رفع الملفات المختارة</button></form>
 {% else %}<p id=sampleLimit>وصلتي للحد الأقصى. تقدري تستبدلي أي فيديو، أو تحذفي واحد علشان تضيفي فيديو جديد.</p>{% endif %}
 <div class=filmGrid>{% for clip in clips %}
 <article class=sample>
