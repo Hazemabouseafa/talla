@@ -67,3 +67,8 @@
 #activationDialog{color:#392455;border-radius:20px;padding:22px;width:min(430px,92vw);border:none}
 #activationDialog::backdrop{background:#1c103277}
 @media(max-width:640px){.bulkList .item{flex-wrap:wrap;gap:8px}.bulkList .grow{min-width:110px}.bulkList .bulkBar button{width:100%}}
+.verifyAll{margin:20px 0;gap:16px;flex-wrap:wrap}
+.verifyAll small{display:block;margin-top:5px}
+#verifyAllDialog{color:#392455;padding:24px;width:min(450px,92vw);border:0;border-radius:22px;line-height:1.8}
+#verifyAllDialog::backdrop{background:#1c103277}
+@media(max-width:600px){#app .verifyAll .btn{width:100%}}

@@ -4,6 +4,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, models, transaction
 from django.db.models import Q, Sum
@@ -230,6 +231,65 @@ def actions(p, x):
             return [3, 4] if x.status == 6 else [5]
         return [n for n in [1, 2, 3, 4] if n > x.status]
     return []
+
+
+def unverified_members():
+    return Profile.objects.filter(
+        verified=False, reserved_email__isnull=True, role__in=["brand", "creator"]
+    ).order_by("pk")
+
+
+def verification_summary(user):
+    rows = list(unverified_members().values_list("pk", "role", "state"))
+    return {
+        "total": len(rows),
+        "brands": sum(role == "brand" for _, role, _ in rows),
+        "creators": sum(role == "creator" for _, role, _ in rows),
+        "inactive": sum(state != "active" for _, _, state in rows),
+        "snapshot": signing.dumps(
+            [pk for pk, _, _ in rows], salt=f"verify-all:{user.pk}", compress=True
+        ),
+    }
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def verify_all(r):
+    check(admin(r.user) and r.POST.get("confirm") == "yes")
+    try:
+        selected = signing.loads(
+            r.POST.get("snapshot", ""), salt=f"verify-all:{r.user.pk}", max_age=900
+        )
+    except signing.BadSignature:
+        messages.error(r, "انتهت صلاحية التأكيد. راجع العدد وأعد المحاولة.")
+        return redirect("/panel/")
+    ids = list(
+        unverified_members()
+        .filter(pk__in=selected)
+        .select_for_update()
+        .values_list("pk", flat=True)
+    )
+    if not ids:
+        messages.info(r, "مفيش حسابات جديدة محتاجة توثيق.")
+        return redirect("/panel/")
+    Profile.objects.filter(pk__in=ids).update(verified=True)
+    Event.objects.bulk_create(
+        [
+            Event(
+                actor=r.user,
+                target_id=pk,
+                kind="notice",
+                title="تم توثيق حسابك على طلّة",
+                message="الإدارة أضافت شارة التوثيق لبروفايلك.",
+            )
+            for pk in ids
+        ],
+        batch_size=500,
+    )
+    event(r, f"توثيق جماعي • {len(ids)} حساب", message=", ".join(map(str, ids)))
+    messages.success(r, f"تم توثيق {len(ids)} حساب من غير تغيير حالة التفعيل.")
+    return redirect("/panel/")
 
 
 @transaction.atomic
@@ -808,6 +868,7 @@ def dashboard(r, page="", pk=None):
         return show(**details)
     if not page:
         if manager:
+            context["verification"] = verification_summary(r.user)
             total = deals.count()
             good = won.count()
             lost = deals.filter(status__in=[4, 5]).count()

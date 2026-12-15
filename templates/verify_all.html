@@ -1,0 +1,21 @@
+<section class="panel bar verifyAll">
+  <div><strong>توثيق الحسابات</strong>
+    {% if verification.total %}
+    <small>حسابات من غير شارة توثيق · صانعات المحتوى ({{ verification.creators }}) · البراندات ({{ verification.brands }})</small>
+    {% else %}<small>كل الحسابات المسجّلة موثّقة حاليًا.</small>{% endif %}
+  </div>
+  <button type="button" class="btn primary" onclick="document.getElementById('verifyAllDialog').showModal()" {% if not verification.total %}disabled{% endif %}>توثيق كل الحسابات ({{ verification.total }})</button>
+</section>
+{% if verification.total %}
+<dialog id="verifyAllDialog" aria-labelledby="verifyHeading">
+  <h3 id="verifyHeading">تأكيد توثيق {{ verification.total }} حساب</h3>
+  <p>هتضيف شارة «موثّق» لكل الحسابات المسجّلة غير الموثّقة، وهيوصل لكل حساب إشعار. الحسابات المحجوزة من غير تسجيل مش داخلة في العدد.</p>
+  {% if verification.inactive %}<p>العدد يشمل {{ verification.inactive }} حساب غير نشط، بما فيها الحسابات قيد المراجعة أو المخفية أو الموقوفة. التوثيق مش هيغيّر حالتها.</p>{% endif %}
+  <form method="post" action="/panel/verify/all/" class="quick">
+    {% csrf_token %}
+    <input type="hidden" name="snapshot" value="{{ verification.snapshot }}">
+    <button type="submit" class="btn primary" name="confirm" value="yes">تأكيد التوثيق</button>
+    <button type="button" class="btn secondary" onclick="this.closest('dialog').close()" autofocus>رجوع</button>
+  </form>
+</dialog>
+{% endif %}

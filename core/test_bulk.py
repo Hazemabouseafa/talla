@@ -70,3 +70,29 @@ class BulkTests(TestCase):
             403,
         )
         self.assertEqual(Profile.objects.filter(state="pending").count(), 54)
+
+    def test_all_verification_is_scoped_to_preview(self):
+        path = "/panel/verify/all/"
+        reserved = self.member(59, "active", "brand")
+        reserved.reserved_email = "reserved@example.test"
+        reserved.save()
+        self.pending[0].verified = True
+        self.pending[0].save()
+        stats = self.client.get("/panel/").context["verification"]
+        self.assertEqual((stats["creators"], stats["brands"]), (54, 1))
+        later = self.member(60)
+        data = {"snapshot": stats["snapshot"], "confirm": "yes"}
+        self.client.post(path, {**data, "snapshot": "invalid"})
+        self.assertEqual(Profile.objects.filter(verified=True).count(), 1)
+        self.client.post(path, data)
+        self.client.post(path, data)
+        self.assertEqual(Event.objects.filter(kind="notice").count(), 55)
+        self.assertTrue(Profile.objects.get(pk=self.brand.pk).verified)
+        self.assertEqual(Profile.objects.get(pk=self.blocked.pk).state, "blocked")
+        self.assertEqual(
+            set(Profile.objects.filter(verified=False).values_list("pk", flat=True)),
+            {reserved.pk, later.pk},
+        )
+        self.client.force_login(self.brand.user)
+        self.assertEqual(self.client.post(path, data).status_code, 403)
+        self.assertNotContains(self.client.get("/panel/"), "verifyAllDialog")

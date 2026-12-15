@@ -2,6 +2,7 @@
 {% if manager %}<button class=solid data-go="alerts/"><span data-icon=3></span>إشعار جديد</button>{% elif c %}<button class=solid data-go="profile/"><span data-icon=6></span> بروفايلي</button>{% else %}<button class=solid data-go="new/"><span data-icon=10></span>حملة جديدة</button>{% endif %}</div>
 <div class=metrics>{% for k,i,t,n in metrics %}<button class=stat data-go="{{ k }}/"><span class=symbol data-icon="{{ i }}"></span><span><small>{{ t }}</small><strong>{{ n }}</strong></span></button>{% endfor %}</div>
 {% if manager %}
+{% include "verify_all.html" %}
 <div class=split><div class=panel><div class=bar><h3>محتاج مراجعتك</h3><button class=text data-go="reports/">البلاغات ←</button></div>
 {% if reviews %}{% include 'people.html' with people=reviews %}{% endif %}{% if pending %}{% include 'camps.html' with camps=pending %}{% endif %}
 {% for e in tasks %}<div class=item><span class=symbol data-icon=8></span><div class=grow>{{ e.title }}<small>{{ e.message|truncatechars:60 }}</small></div><span class="tag wait">مفتوح</span><button class=text data-go="reports/">إدارة</button></div>{% endfor %}
