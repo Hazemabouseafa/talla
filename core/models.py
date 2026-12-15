@@ -218,7 +218,7 @@ class Site(models.Model):
     accent = models.CharField(max_length=32, default="ولكل براند طلّة.")
     intro = models.CharField(
         max_length=220,
-        default="طلّة بتجمع البراندات مع صانعات محتوى UGC في مصر. اكتشف مواهب جديدة، انشر حملتك مجانًا، واتفق على محتوى حقيقي يناسب ميزانيتك.",
+        default="اكتشف صانعات محتوى UGC في مصر، شوف شغلهم، قارن الأسعار، واختار الموهبة المناسبة لبراندك وميزانيتك.",
     )
     registration = models.BooleanField(default=True)
     moderation = models.BooleanField(default=False)
@@ -334,6 +334,9 @@ def initial_terms(sender, instance, created, raw=False, **kwargs):
 
 
 class Clip(PortfolioMedia):
+    hero_order = models.PositiveSmallIntegerField(default=0)
+    gallery_order = models.PositiveSmallIntegerField(default=0)
+    preview_name = models.CharField(max_length=160,blank=True)
     MAX_PER_CREATOR = 3
     MAX_BYTES = 200 * 1024 * 1024
 
@@ -367,6 +370,9 @@ class Clip(PortfolioMedia):
 @receiver(post_delete, sender=Campaign)
 @receiver(post_delete, sender=Clip)
 def remove_deleted_media(sender, instance, using, **kwargs):
+    if sender is Clip:
+        from .showreel import retire
+        retire(instance.preview_name)
     media = getattr(instance, sender.media_field)
     if media:
         retire_media(media.name, media.storage, using)

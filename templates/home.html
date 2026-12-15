@@ -1,19 +1,18 @@
-{% extends 'base.html' %}{% block body %}<link rel=stylesheet href="/static/landing.css"><main><div class="wrap hero"><div><div class=intro><span>✦</span> {{ landing.badge }}</div>
+{% extends 'base.html' %}{% block body %}
+<link rel=stylesheet href="/static/landing.css?v=4">
+<script defer src="/static/landing.js"></script>
+<main id=top><div class="wrap hero"><div class=heroCopy>
+<div class=intro>{% if landing.count_on and creator_total %}<span class=liveDot></span>{{ creator_total }} صانعة محتوى نشطة على طلّة{% else %}✦ {{ landing.badge }}{% endif %}</div>
 <h1>{{ site.headline }}<br><em>{{ site.accent }}<svg viewBox="0 0 300 20"><path d="M5 16 Q130 -4 295 12 Q170 7 60 18" fill="none" stroke="#ff916b" stroke-width="5" stroke-linecap="round"/></svg></em></h1>
-<p>{{ site.intro }}</p><div class=actions>{% if user.is_authenticated %}<a href="/panel/" class=solid>حسابي</a>{% elif google_ready %}<button class=solid form=signin name=role value=brand>{{ landing.brand_button }}</button><button class=outline form=signin name=role value=creator>{{ landing.creator_button }}</button>{% else %}<b>هنفتح التسجيل قريبًا</b>{% endif %}</div>{% if landing.benefits_on %}<div class=perks>{% for v in benefits %}<span>✓ {{ v }}</span>{% endfor %}</div>{% endif %}</div><div class=stage><div class="frame pic" style="--x:0%"><span>أكل ومشروبات</span></div><div class="frame pic" style="--x:100%"><span>موضة</span></div><div class="frame pic" style="--x:50%"><span>عناية بالبشرة</span></div><svg class=burst viewBox="0 0 100 100"><path fill="#ff9468" stroke="white" stroke-width="3" d="M50 3 Q55 44 96 50 Q55 55 50 97 Q44 55 4 50 Q44 44 50 3"/></svg><svg class=heart viewBox="0 0 100 100"><path fill="#7736eb" stroke="white" stroke-width="5" d="M50 88C-28 39 22 -7 50 27C77 -7 128 39 50 88Z"/></svg></div></div></main>{% include 'landing_sections.html' %}{% if landing.how_on %}<section class=wrap id=how><div class=row><h2>طلّة بتشتغل إزاي؟</h2><div class=tabs><button onclick="steps(0)">لصانعات المحتوى</button><button onclick="steps(1)">للبراندات</button></div></div><div class=grid id=cards></div><div style="text-align:center;margin-top:24px"><button class=outline id=go></button></div></section>
-{% endif %}<script>function browse(){discover('people')}function campaigns(){discover('campaigns')}function steps(i){document.querySelectorAll('.tabs button').forEach((e,j)=>e.classList.toggle('active',i===j));cards.innerHTML=(i?[['اختار طريقة التعاون','ابعت دعوة مباشرة أو انشر حملة مفتوحة بميزانيتك.'],['راجع نماذج الشغل','قارن بين أساليب التصوير والأسعار واختار الأنسب لمنتجك.'],['اتفقوا على التفاصيل','انشر مجانًا وفاوض على السعر والعدد والتسليم. افتح واتساب برصيد واحد بعد القبول.']]:[['اعملي بروفايلك','سجّلي مجانًا وارفعي فيديو من تصويرك، حتى لو أول تجربة ليكي.'],['اختاري فرصتك','قدّمي على حملة تناسبك أو استقبلي دعوة مباشرة من براند.'],['ابدئي التعاون','راجعي العرض واقترحي تعديل البنود. بعد فتح التواصل، كمّلوا على واتساب.']]).map(([t,d],j)=>'<div class=tile><span class=num>0'+(j+1)+'</span><strong>'+t+'</strong><p>'+d+'</p></div>').join('');go.textContent=i?'اكتشف صانعات المحتوى':'شوفي الحملات المفتوحة';go.onclick=i?browse:campaigns}if(document.getElementById('cards'))steps(0);
-if ('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion:no-preference)').matches){
- const reveal = new IntersectionObserver(entries => {
-   for (const {target, isIntersecting} of entries) {
-     if (!isIntersecting) continue;
-     target.classList.remove('waiting');
-     reveal.unobserve(target);
-   }
- }, {rootMargin: '0px 0px 32px'});
- document.querySelectorAll('#how .row, #how .tile, #how #go').forEach(el => {
-   if (el.getBoundingClientRect().top < window.innerHeight) return;
-   el.classList.add('reveal', 'waiting');
-   reveal.observe(el);
- });
-}
-document.querySelectorAll('.frame').forEach(e=>{e.style.cursor='pointer';e.onclick=browse})</script>{% endblock %}
+<p>{{ site.intro }}</p>
+<div class=actions>{% if user.is_authenticated %}<a href="/panel/" class=solid>حسابي ←</a>{% if request.user.profile.role == 'brand' %}<a class=outline href="/panel/people/">{{ landing.brand_button }}</a>{% endif %}{% elif google_ready %}<button class=solid form=signin name=role value=brand>{{ landing.brand_button }} ←</button><button class=outline form=signin name=role value=creator>{{ landing.creator_button }} ←</button>{% else %}<b>هنفتح التسجيل قريبًا</b>{% endif %}</div>
+{% if landing.benefits_on %}<div class=perks>{% if site.welcome == 1 %}<span>✓ أول تواصل مجانًا للبراند الموثّق</span>{% endif %}{% for v in benefits %}<span>✓ {{ v }}</span>{% endfor %}</div>{% endif %}</div>
+<div class="stage {% if hero_clips %}realStage{% endif %}">
+{% if hero_clips %}{% for clip in hero_clips %}<div class="frame reel"><video aria-label="{{ clip.creator.get_category_display }}" tabindex=0 muted playsinline loop preload=none poster="{{ clip.url }}.jpg" data-src="{{ clip.url }}.mp4" {% if landing.autoplay %}data-auto{% endif %}></video><button type=button class=sound aria-label="تشغيل بالصوت">▶</button><span>{{ clip.creator.get_category_display }}</span></div>{% endfor %}
+{% else %}<div class="frame pic" style="--x:0%"><span>أكل ومشروبات</span></div><div class="frame pic" style="--x:100%"><span>موضة</span></div><div class="frame pic" style="--x:50%"><span>عناية بالبشرة</span></div>{% endif %}
+<svg class=burst viewBox="0 0 100 100"><path fill="#ff9468" stroke="white" stroke-width="3" d="M50 3 Q55 44 96 50 Q55 55 50 97 Q44 55 4 50 Q44 44 50 3"/></svg><svg class=heart viewBox="0 0 100 100"><path fill="#7736eb" stroke="white" stroke-width="5" d="M50 88C-28 39 22 -7 50 27C77 -7 128 39 50 88Z"/></svg>
+</div></div></main>
+{% for key in sections %}{% include "landing_sections.html" %}{% endfor %}
+{% if landing.mobile_on and not user.is_authenticated and google_ready %}<button id=mobileSignup class=solid onclick="chooseAccount()" hidden>سجّل مجانًا ←</button>{% endif %}
+<button id=goUp aria-label="الرجوع لأعلى" hidden>↑</button>
+{% endblock %}

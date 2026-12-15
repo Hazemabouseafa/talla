@@ -225,3 +225,60 @@ class BulkTests(TestCase):
             self.client.logout()
             self.assertNotContains(self.client.get("/"), url)
             self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_public_sample(self):
+        import shutil, subprocess, tempfile
+        from pathlib import Path
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from core import showreel
+
+        if not shutil.which("ffmpeg"):
+            self.skipTest("requires ffmpeg")
+        with tempfile.TemporaryDirectory() as tmp, self.settings(MEDIA_ROOT=tmp):
+            path = Path(tmp) / "test.mp4"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=c=teal:s=180x320:r=12",
+                    "-t",
+                    "1",
+                    "-c:v",
+                    "libx264",
+                    str(path),
+                ],
+                check=True,
+            )
+            p = self.pending[0]
+            p.state = "active"
+            p.save()
+            c = showreel.Clip.objects.create(
+                creator=p, video=SimpleUploadedFile("test.mp4", path.read_bytes())
+            )
+            fields = {
+                f"{g}_{n}": ""
+                for g, k in showreel.SLOTS.items()
+                for n in range(1, k + 1)
+            }
+            self.client.post(
+                "/panel/landing/", dict(fields, curate="1", hero_1=showreel.key(c))
+            )
+            showreel.prepare()
+            c.refresh_from_db()
+            self.assertTrue(c.preview_name.startswith("showcase/"))
+            url = f"/samples/{c.pk}/{c.preview_name.split('/')[-1]}.mp4"
+            self.client.logout()
+            self.assertContains(self.client.get("/"), url)
+            resp = self.client.get(url, HTTP_RANGE="bytes=0-99")
+            self.assertEqual(resp.status_code, 206)
+            self.assertEqual(len(b"".join(resp.streaming_content)), 100)
+            self.client.force_login(User.objects.get(username="owner"))
+            self.client.post("/panel/landing/", dict(fields, curate="1"))
+            c.refresh_from_db()
+            self.assertFalse(c.preview_name)
+            self.client.logout()
+            self.assertEqual(self.client.get(url).status_code, 404)

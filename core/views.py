@@ -3,7 +3,7 @@ from datetime import timedelta
 from . import credits
 from . import moderation
 from . import whatsapp
-from . import creator_tools, landing
+from . import creator_tools, landing, showreel
 from .models import Pack, Entry, Offer, ChatGuard
 
 from django import forms
@@ -858,6 +858,8 @@ def dashboard(r, page="", pk=None):
         return render(r, "panel.html", dict(ctx(r), locked="الحساب موقوف حاليًا"))
     c = not manager and p.role == "creator"
     b = not manager and not c
+    if not page and not post and b and not r.session.get("brand_setup") and "discover_category" in r.session:
+        return redirect("/panel/people/?category="+str(r.session.pop("discover_category")))
     nav = (
         ADMIN if manager else CREATOR if c else COMMON + [("favorites", "المفضلات", 5)]
     )
@@ -1025,11 +1027,13 @@ def dashboard(r, page="", pk=None):
         )
     if page == "landing":
         check(manager)
+        if post and "curate" in r.POST:
+            return showreel.curate(r)
         editor_form = landing.LandingForm(cfg, r.POST if post else None)
         if post and editor_form.is_valid():
             editor_form.save(cfg)
             return back(r, "landing/", "اتحفظت إعدادات الصفحة الرئيسية")
-        return show(home_form=editor_form, featured=landing.featured(cfg))
+        return show(home_form=editor_form, featured=landing.featured(cfg),**showreel.editor(r))
     if page == "whatsapp":
         check(manager)
         return whatsapp.panel(r, show)
@@ -1231,7 +1235,10 @@ def dashboard(r, page="", pk=None):
                     if replacement:
                         replacement.video = vf.cleaned_data["video"]
                         replacement.processed_name = ""
-                        replacement.save(update_fields=["video", "processed_name"])
+                        showreel.retire(replacement.preview_name)
+                        replacement.preview_name=""
+                        replacement.hero_order=replacement.gallery_order=0
+                        replacement.save(update_fields=["video","processed_name","preview_name","hero_order","gallery_order"])
                         return back(r, "profile/#portfolio", "تم استبدال الفيديو")
                     if not Clip.add_samples(p, videos):
                         messages.info(
@@ -1256,6 +1263,8 @@ def dashboard(r, page="", pk=None):
                     r.session["clear_draft"] = r.path
                 if brand_setup:
                     r.session.pop("brand_setup", None)
+                    if "discover_category" in r.session:
+                        return back(r,"people/?category="+str(r.session.pop("discover_category")),"تم حفظ بيانات البراند")
                     return back(r, "?guide=choose", "تم حفظ بيانات البراند")
                 if onboarding:
                     r.session["creator_guide"] = (

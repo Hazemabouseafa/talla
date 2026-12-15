@@ -1,31 +1,32 @@
-{% if public_stats %}
+{% if key == 'topics' %}
+<div class=topicRail aria-label="التخصصات"><div class=topicTrack>{% for loop in '12' %}<div {% if forloop.last %}aria-hidden=true{% endif %}>{% for name,id in topics %}<button data-topic="{{ id }}" {% if loop == '2' %}tabindex=-1{% endif %}><i>✦</i> {{ name }}</button>{% endfor %}</div>{% endfor %}</div></div>
+{% elif key == 'stats' and public_stats %}
 <div class="wrap tally" aria-label="طلّة بالأرقام">{% for label,n in public_stats %}<div><strong data-tally="{{ n }}">{{ n }}</strong><span>{{ label }}</span></div>{% endfor %}</div>
-<script>
-if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion:reduce)').matches){
- const observer=new IntersectionObserver(items=>items.forEach(({target,isIntersecting})=>{
-   if(!isIntersecting)return
-   observer.unobserve(target)
-   const start=performance.now(), count=Number(target.dataset.tally)
-   function tick(t){
-     const f=Math.min(1,Math.max(0,(t-start)/950))
-     target.textContent=Math.round(count*(1-(1-f)**3)).toLocaleString('ar-EG')
-     if(f<1)requestAnimationFrame(tick)
-   }
-   requestAnimationFrame(tick)
- }))
- document.querySelectorAll('[data-tally]').forEach(el=>observer.observe(el))
-}
-</script>{% endif %}
-{% if landing.why_on %}<section class="wrap whyTalla">
-<h2>{{ landing.why }}</h2>
-<div class=brandBenefits>{% for title,desc in benefits_cards %}
-<article><span><svg viewBox="0 0 24 24" width=26 height=26 stroke=currentColor stroke-width="1.8" fill=none stroke-linecap=round stroke-linejoin=round aria-hidden=true>
+{% elif key == 'talent' and featured %}
+<section class="wrap featuredTalent"><div class=row><h2>{{ landing.talent }}</h2><div class=railButtons><button data-slide=-1 aria-label="السابق">→</button><button data-slide=1 aria-label="التالي">←</button></div></div>
+<div class="talentShelf scrollRail">{% for o in featured %}<article><img src="/featured/{{ o.pk }}/" alt="" loading=lazy decoding=async width=220 height=275><h3>{{ o.name.split.0 }} {% if o.verified %}<span aria-label="موثّقة">✓</span>{% endif %}</h3><small>{{ o.get_category_display }} · {{ o.city }} · {{ o.works }} فيديو</small>{% if landing.price_on and o.price %}<p>من {{ o.price }} جنيه</p>{% endif %}
+{% if user.is_authenticated and user.profile.role == "brand" %}<a href="/panel/person/{{ o.pk }}/">مشاهدة الأعمال ←</a>{% elif google_ready and not user.is_authenticated %}<button form=signin name=role value=brand>سجّل لمشاهدة الأعمال ←</button>{% endif %}</article>{% endfor %}</div>
+<div class=sectionAction>{% include "brand_button.html" with caption=landing.more %}</div></section>
+{% elif key == 'how' %}
+<section class=wrap id=how><div class=row><h2>{{ landing.how }}</h2><div class=tabs><button class=active aria-pressed=true>للبراندات</button><button aria-pressed=false>لصانعات المحتوى</button></div></div>
+{% for group in 'bc' %}<div class=stepSet {% if group == 'c' %}hidden{% endif %}><div class=grid>{% if group == 'b' %}{% include "step_tiles.html" with steps=brand_steps %}{% else %}{% include "step_tiles.html" with steps=creator_steps %}{% endif %}</div>
+<div class=sectionAction>{% if group == 'b' %}{% include 'brand_button.html' with caption=landing.brand_button %}{% elif user.is_authenticated %}<a href="/panel/campaigns/" class=outline>الحملات المفتوحة</a>{% elif google_ready %}<button class=outline form=signin name=role value=creator>{{ landing.creator_button }}</button>{% endif %}</div></div>{% endfor %}</section>
+{% elif key == 'gallery' and gallery_clips %}
+<section class="wrap showcase"><div class=row><h2>{{ landing.gallery }}</h2><div class=railButtons><button data-slide=-1 aria-label="السابق">→</button><button data-slide=1 aria-label="التالي">←</button></div></div>
+<div class=scrollRail>{% for clip in gallery_clips %}<article><div class=reel><video muted playsinline loop controls preload=none data-poster="{{ clip.url }}.jpg" data-src="{{ clip.url }}.mp4" aria-label="{{ clip.creator.get_category_display }}"></video>{% if forloop.first %}<b>✦ مميّز</b>{% endif %}</div>{% include 'brand_button.html' with caption=landing.gallery_cta %}</article>{% endfor %}</div></section>
+{% elif key == 'why' %}
+<section class="wrap whyTalla"><h2>{{ landing.why }}</h2><div class=brandBenefits>
+{% for title,desc in benefits_cards %}<article><span><svg viewBox="0 0 24 24" width=26 height=26 stroke=currentColor stroke-width="1.8" fill=none stroke-linecap=round stroke-linejoin=round aria-hidden=true>
 {% if forloop.counter == 1 %}<path d="M4 6h15v15H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2l12-2v4M20 11h-5a2 2 0 0 0 0 4h5z"/>
 {% elif forloop.counter == 2 %}<path d="M3 9h5l12-6v16L8 14H3zM8 9v5m-3 0 2 7h3l-2-7"/>
 {% elif forloop.counter == 3 %}<rect x=4 y=10 width=16 height=12 rx=3 /><path d="M8 10V6a4 4 0 0 1 8 0M12 15v2"/>
-{% else %}<path d="m5 19 14-14"/><circle cx=7 cy=7 r=3 /><circle cx=17 cy=17 r=3 />{% endif %}
-</svg></span><h3>{{ title }}</h3><p>{{ desc }}</p></article>{% endfor %}</div></section>{% endif %}
-{% if featured %}<section class="wrap featuredTalent">
-<div class=row><h2>{{ landing.talent }}</h2>{% if user.is_authenticated %}<a class=outline href="/panel/people/">{{ landing.more }} ←</a>{% elif google_ready %}<button class=outline form=signin name=role value=brand>{{ landing.more }} ←</button>{% endif %}</div>
-<div class=talentShelf>{% for o in featured %}<article><img src="/featured/{{ o.pk }}/" alt="" loading=lazy width=220 height=275><h3>{{ o.name.split.0 }} {% if o.verified %}<span aria-label="موثّقة">✓</span>{% endif %}</h3><small>{{ o.get_category_display }}</small></article>{% endfor %}</div>
-</section>{% endif %}
+{% else %}<path d="m5 19 14-14"/><circle cx=7 cy=7 r=3 /><circle cx=17 cy=17 r=3 />{% endif %}</svg></span><h3>{{ title }}</h3><p>{{ desc }}</p></article>{% endfor %}</div></section>
+{% elif key == 'pricing' and packs %}
+<section class="wrap priceSection"><h2>{{ landing.pricing }}</h2><p>رصيد واحد بيفتح التواصل مع صانعة محتوى واحدة بعد الاتفاق. أجرها منفصل عن الرصيد.</p>
+<div class=packGrid>{% for pack in packs %}<article><h3>{{ pack.units }} تواصل</h3><strong>{{ pack.price }} <small>جنيه</small></strong>{% if pack.saving > 0 %}<b>وفّر {{ pack.saving }}٪</b>{% endif %}<p>بدون انتهاء صلاحية</p>{% if user.is_authenticated and user.profile.role == 'brand' %}<a class=outline href="/panel/plans/">شراء رصيد ←</a>{% elif not user.is_authenticated and google_ready %}<button class=outline form=signin name=role value=brand>سجّل براندك ←</button>{% endif %}</article>{% endfor %}</div>
+{% if site.welcome == 1 %}<p>أول تواصل مجانًا للبراند الموثّق.</p>{% endif %}</section>
+{% elif key == 'faq' and faq %}
+<section class="wrap faqSection"><h2>{{ landing.faq }}</h2>{% for q,a in faq %}<details name=questions><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}</section>
+{% elif key == 'banner' %}
+<section class="wrap endBanner"><h2>{{ landing.banner }}</h2><p>{{ landing.pitch }}</p>{% include "brand_button.html" with caption=landing.join %}</section>
+{% endif %}

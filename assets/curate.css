@@ -1,0 +1,14 @@
+.landingAdmin [hidden]{display:none!important}
+.landingAdmin,.landingAdmin form,.landingAdmin label,.landingAdmin select,.homeEditor>*{min-width:0;max-width:100%}
+.editorTabs{display:flex;flex-wrap:wrap;gap:7px;margin:20px 0}
+.editorTabs button{font-size:14px;padding:9px 15px;background:#f4effe;border-radius:15px;color:#582793}
+.editorTabs [aria-pressed=true]{color:white;background:#7036de}
+.landingAdmin .clipSlot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 14px;background:#f8f6fd;padding:14px;border-radius:16px;margin:10px 0}
+.clipSlot small{grid-column:1/-1;color:#57368b}
+.clipSlot button{margin-bottom:8px}
+.clipSlot select{width:100%;text-overflow:ellipsis}
+.landingAdmin .wide{white-space:normal;margin-top:18px}
+#clipDialog{border:0;border-radius:22px;padding:16px;width:min(420px,92vw);max-height:92dvh}
+#clipDialog::backdrop{background:#1b0d36aa}
+#clipDialog video{display:block;margin-top:8px;width:100%;max-height:72dvh;border-radius:12px;background:#201833}
+@media(max-width:600px){.landingAdmin .clipSlot,.landingAdmin .homeEditor{grid-template-columns:minmax(0,1fr)}.editorTabs button{font-size:13px;padding:8px 10px}.clipSlot button{justify-self:start}}

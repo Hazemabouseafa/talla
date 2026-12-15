@@ -4,10 +4,12 @@ from .views import live_notices, record_play, verify_all
 from .google import setup, sign_in
 from .readiness import health
 from .landing import photo
+from .showreel import sample
 from .views import dashboard, home, policy, media, payment_updates, proof, review
 
 urlpatterns = [
     path("", home),
+    path("samples/<int:pk>/<slug:version>.<str:kind>",sample),
     path("featured/<int:pk>/", photo),
     path("privacy/", policy, {"page": "privacy"}),
     path("terms/", policy, {"page": "terms"}),

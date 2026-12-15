@@ -148,4 +148,9 @@ def sign_in(request):
     if not enabled() or request.method != "POST":
         return redirect("/")
     request.session["requested_role"] = request.POST.get("role", "")
+    from .models import CATEGORIES
+    request.session.pop("discover_category",None)
+    category=request.POST.get("discover_category")
+    if request.POST.get("role")=="brand" and category in {str(k) for k,_ in CATEGORIES}:
+        request.session["discover_category"]=category
     return oauth2_login(request)
