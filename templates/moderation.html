@@ -1,0 +1,26 @@
+<section class="panel form">
+<div class=bar><h3>قواعد الشات</h3><span class=tag>{% if site.filter_chat %}الفلتر شغّال{% else %}الفلتر متوقف{% endif %}</span></div>
+<p>قبل فتح التواصل، بنمنع أرقام الموبايل والروابط وحسابات السوشيال. بنراجع آخر ١٤ رسالة لنفس المرسل في الطلب خلال ١٠ دقايق عشان نكتشف الأرقام المتقسمة.</p>
+<details {% if rules.errors %}open{% endif %}><summary>تعديل الفلتر والعقوبات</summary>
+<form method=post>{% csrf_token %}{{ rules.as_p }}
+<small>أول محاولة تنبيه، وبعدها تحذير لحد حدّ الحظر. تكرار الحظر بيوقف الإرسال لحين المراجعة. تعطيل الفلتر يعلّق تطبيق العقوبات من غير مسحها. القواعد دي ما بتطبقش على طرفين فتحوا التواصل.</small>
+<button class=solid name=save_rules>حفظ القواعد</button></form></details>
+</section>
+<section class="panel space">
+<div class=bar><h3>الحسابات · {{ accounts.paginator.count }}</h3><a href="?blocked=1">المحظورين والموقوفين</a></div>
+<form class="tools flex"><input name=q placeholder="الاسم أو الإيميل أو رقم الحساب" value="{{ q }}"><button class=solid>بحث</button><a href="?all=1">كل الحسابات</a><a href="?">أصحاب المخالفات</a></form>
+{% for o in accounts %}<article><div class=item><div class=grow><a class=reportAuthor href="/panel/person/{{ o.pk }}/">{{ o.name }} · #{{ o.pk }}</a>
+<small>إجمالي المخالفات {{ o.total }} · المحاولات الحالية {{ o.chatguard.strikes|default:0 }} · مرات الحظر التلقائي {{ o.chatguard.bans|default:0 }}</small></div>
+<span class=tag>{% if o.chatguard.review %}مراجعة يدوية{% elif o.chatguard.restricted %}محظور حتى {{ o.chatguard.until|date:"Y-m-d H:i" }}{% else %}متاح{% endif %}</span></div>
+<details><summary>إدارة الحساب</summary><form method=post class=creditLine>{% csrf_token %}<input type=hidden name=member value="{{ o.pk }}">
+<select name=mode required aria-label="الإجراء"><option value="">اختار الإجراء</option><option value=lift>رفع الحظر</option><option value=reset>تصفير العدادات ورفع الحظر</option><option value=ban>حظر {{ site.ban_hours }} ساعة</option><option value=review>إيقاف للمراجعة</option></select>
+<input name=reason maxlength=180 required placeholder="السبب (هيظهر لصاحب الحساب)"><button class=outline>تأكيد الإجراء</button></form></details></article>
+{% empty %}<p>مفيش حسابات مطابقة.</p>{% endfor %}
+{% if accounts.has_previous %}<a href="{% querystring members=accounts.previous_page_number %}">السابق</a>{% endif %}
+{% if accounts.has_next %}<a href="{% querystring members=accounts.next_page_number %}">التالي</a>{% endif %}
+</section>
+<section class="panel space"><h3>سجل المخالفات والإجراءات</h3>
+{% for i in incidents %}<div class=item><div class=grow><strong>{{ i.guard.member.name }} · {{ i.action }}</strong><small>{{ i.created|date:"Y-m-d H:i" }} · {{ i.reason }}{% if not i.deal_id %} · {{ i.actor.email|default:i.actor.username }}{% endif %}</small></div>{% if i.deal_id %}<a class=text href="/panel/deal/{{ i.deal_id }}/#chat">طلب #{{ i.deal_id }}</a>{% endif %}</div>{% empty %}<p>مفيش محاولات مسجلة.</p>{% endfor %}
+{% if incidents.has_previous %}<a href="{% querystring logs=incidents.previous_page_number %}">السابق</a>{% endif %}
+{% if incidents.has_next %}<a href="{% querystring logs=incidents.next_page_number %}">التالي</a>{% endif %}
+</section>

@@ -91,6 +91,89 @@ class Credits(TestCase):
         self.assertNotContains(self.client.get(self.url), "hello")
         self.assertEqual(self.client.post(self.url, {"chat": "again"}).status_code, 403)
 
+    def test_moderation_rules(self):
+        from .moderation import detect
+
+        for text in [
+            "٠١٠ ١٢٣٤ ٥٦٧٨",
+            "صفر واحد صفر واحد اتنين تلاتة أربعة خمسة",
+            "zero one two three four five six",
+            "@name",
+            "test@example.com",
+            "wa.me/123",
+            "https://t.me/channel",
+            "instagram: creator",
+            "رابط خاص",
+        ]:
+            self.assertTrue(detect(text, [], "رابط خاص"), text)
+        self.assertTrue(detect("5678", ["1234", "010"], ""))
+        self.assertFalse(detect("التسليم 25/12/2026", [], ""))
+        self.assertTrue(detect("اربعة خمسة ستة سبعة", ["صفر واحد اتنين تلاتة"], ""))
+        for text in [
+            "1500 جنيه",
+            "بكام الفيديو؟",
+            "١٥٠٠",
+            "يوم ١٢ الساعة ٥",
+            "فيديو واحد و٣ صور",
+        ]:
+            self.assertFalse(detect(text, ["2000 جنيه"], ""), text)
+
+    def test_chat_escalation(self):
+        from .models import ChatGuard, ChatIncident, Event, Entry
+        from datetime import timedelta
+
+        for body in ["010", "123", "45678", "@name", "wa.me/123", "hello"]:
+            self.client.post(self.url, dict(chat=body))
+        g = ChatGuard.objects.get()
+        self.assertEqual(Chat.objects.count(), 2)
+        self.assertTrue(g.restricted)
+        self.assertEqual(ChatIncident.objects.count(), 3)
+        self.assertTrue(Event.objects.filter(kind="report", actor=self.b.user).exists())
+        self.assertNotContains(self.client.get(self.url), "name=chat")
+        g.until = timezone.now() - timedelta(hours=1)
+        g.save()
+        for body in ["hello", "@name", "@name", "@name"]:
+            self.client.post(self.url, dict(chat=body))
+        g.refresh_from_db()
+        self.assertTrue(g.review)
+        self.assertEqual(Chat.objects.count(), 3)
+        Entry.objects.create(brand=self.b, creator=self.c, delta=0, reason="test")
+        self.client.post(self.url, dict(chat="01012345678"))
+        self.assertEqual(Chat.objects.count(), 4)
+        self.assertEqual(self.client.get("/panel/moderation/").status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertContains(
+            self.client.get("/panel/moderation/?blocked=1"), "مراجعة يدوية"
+        )
+        self.client.post(
+            "/panel/moderation/",
+            dict(member=self.b.pk, mode="reset", reason="reviewed"),
+        )
+        g.refresh_from_db()
+        self.assertFalse(g.restricted)
+        self.assertEqual(g.bans, 0)
+        self.assertEqual(g.incidents.count(), 7)
+
+    def test_custom_block(self):
+        self.client.force_login(self.owner)
+        self.client.post(
+            "/panel/moderation/",
+            dict(
+                save_rules=1,
+                filter_chat="on",
+                strike_limit=1,
+                ban_hours=2,
+                review_limit=3,
+                blocked_terms="customword",
+            ),
+        )
+        self.client.force_login(self.c.user)
+        self.client.post(self.url, dict(chat="customWORD"))
+        self.assertTrue(self.c.chatguard.restricted)
+        self.client.force_login(self.b.user)
+        self.client.post(self.url, dict(chat="1500 جنيه"))
+        self.assertEqual(Chat.objects.count(), 1)
+
     def test_pay(self):
         with TemporaryDirectory() as tmp, self.settings(MEDIA_ROOT=tmp):
             self.assertContains(self.client.get("/panel/plans/"), "name=package")

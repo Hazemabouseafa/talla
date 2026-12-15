@@ -1,6 +1,7 @@
 from calendar import monthrange
 from datetime import timedelta
 from . import credits
+from . import moderation
 from .models import Pack, Entry
 
 from django import forms
@@ -778,7 +779,7 @@ def dashboard(r, page="", pk=None):
     )
     nav = nav + [("inbox", "المحادثات", 3)]
     if manager:
-        nav = nav + [("credits", "إدارة الرصيد", 7)]
+        nav = nav + [("credits", "إدارة الرصيد", 7), ("moderation", "إدارة الشات", 8)]
     titles = {**EXTRA, **{k: t for k, t, i in nav}}
     if c and page == "people":
         messages.info(r, "تصفح حسابات صانعات المحتوى متاح للبراندات.")
@@ -908,6 +909,9 @@ def dashboard(r, page="", pk=None):
     if page == "contacts":
         check(b)
         return show(entries=p.ledger.select_related("creator").order_by("-pk"))
+    if page == "moderation":
+        check(manager)
+        return moderation.panel(r, cfg, show)
     if page == "credits":
         check(manager)
         if post:
@@ -1343,6 +1347,7 @@ def dashboard(r, page="", pk=None):
         opts = ([4, 5] if x.status not in [4, 5] else []) if manager else actions(p, x)
         return show(
             thread=x.chat_set.order_by("pk"),
+            chat_guard=None if manager else moderation.restricted(p, x, cfg),
             chat_open=cfg.chatting
             and not x.muted
             and x.status not in (4, 5)

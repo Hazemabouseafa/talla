@@ -8,6 +8,7 @@ from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from .models import Entry, Pack, Profile, Chat, Event, Deal
+from . import moderation
 
 
 def balance(p):
@@ -125,12 +126,15 @@ def chat_action(r, p, pk, manager, cfg):
         ):
             raise PermissionDenied
         body = r.POST.get("chat", "").strip()
-        if not 0 < len(body) <= 1000 or (
-            cfg.filter_chat and not connected(x) and contact(body)
+        if not 0 < len(body) <= 1000:
+            messages.error(r, "اكتب رسالة من ١ إلى ١٠٠٠ حرف.")
+        elif (
+            cfg.filter_chat
+            and x.status != 3
+            and not connected(x)
+            and moderation.blocked(r, p, x, body, cfg)
         ):
-            messages.error(
-                r, "اكتب رسالة من غير أرقام تليفون أو روابط أو حسابات تواصل."
-            )
+            return redirect(r.path + "#chat")
         else:
             Chat.objects.create(deal=x, sender=p, body=body)
             peer = x.creator if p == x.campaign.brand else x.campaign.brand

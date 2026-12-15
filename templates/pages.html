@@ -55,6 +55,7 @@
 {% elif page == 'addbrand' %}
 <form method=post class="panel form">{% csrf_token %}<label>اسم البراند<input required name=name></label><label>البريد المرتبط بحساب Google<input required name=email type=email></label><button class=solid>حجز الحساب</button></form>
 {% elif page == 'inbox' %}<section class=panel><h3>آخر المحادثات</h3>{% for x in rows %}<a class=item href="/panel/deal/{{ x.pk }}/#chat">{% include 'avatar.html' with o=x.creator %}<div class=grow>{{ x.campaign.title }} · #{{ x.pk }}<small>{% if not b %}{{ x.campaign.brand.name }} {% endif %}{% if not c %}{{ x.creator.name|truncatewords:1 }}{% endif %} · {{ x.last_chat|date:"d/m H:i" }}</small></div><span class=tag>{{ x.label }}</span></a>{% empty %}<p>ابدأ المحادثة من تفاصيل دعوة أو طلب تقديم.</p>{% endfor %}</section>
+{% elif page == 'moderation' %}{% include 'moderation.html' %}
 {% elif page == 'credits' or page == 'contacts' %}{% include 'credits.html' %}
 {% elif page == 'plans' %}
 

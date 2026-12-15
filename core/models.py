@@ -163,6 +163,14 @@ class Payment(models.Model):
 
 
 class Site(models.Model):
+    strike_limit = positive(default=3, verbose_name="المحاولات قبل الحظر")
+    ban_hours = positive(default=24, verbose_name="مدة الحظر بالساعات")
+    review_limit = positive(default=2, verbose_name="مرات الحظر قبل المراجعة اليدوية")
+    blocked_terms = models.TextField(
+        blank=True,
+        max_length=4000,
+        verbose_name="كلمات وروابط إضافية ممنوعة، كل واحدة في سطر",
+    )
     welcome = models.PositiveSmallIntegerField(
         default=1, verbose_name="هدية توثيق البراند"
     )
@@ -407,4 +415,27 @@ class Chat(models.Model):
     sender = models.ForeignKey(Profile, on_delete=models.PROTECT)
     body = models.CharField(max_length=1000)
     hidden = models.BooleanField(default=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+
+class ChatGuard(models.Model):
+    member = models.OneToOneField(Profile, on_delete=models.CASCADE)
+    strikes = models.PositiveIntegerField(default=0)
+    bans = models.PositiveIntegerField(default=0)
+    until = models.DateTimeField(null=True)
+    review = models.BooleanField(default=False)
+
+    @property
+    def restricted(self):
+        return self.review or (self.until and self.until > timezone.now())
+
+
+class ChatIncident(models.Model):
+    guard = models.ForeignKey(
+        ChatGuard, on_delete=models.CASCADE, related_name="incidents"
+    )
+    deal = models.ForeignKey(Deal, null=True, on_delete=models.SET_NULL)
+    actor = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    reason = models.CharField(max_length=180)
+    action = models.CharField(max_length=80)
     created = models.DateTimeField(auto_now_add=True)
