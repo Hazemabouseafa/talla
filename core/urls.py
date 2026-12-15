@@ -3,10 +3,12 @@ from django.urls import include, path
 from .views import live_notices, record_play, verify_all
 from .google import setup, sign_in
 from .readiness import health
+from .landing import photo
 from .views import dashboard, home, policy, media, payment_updates, proof, review
 
 urlpatterns = [
     path("", home),
+    path("featured/<int:pk>/", photo),
     path("privacy/", policy, {"page": "privacy"}),
     path("terms/", policy, {"page": "terms"}),
     path("cookies/", policy, {"page": "cookies"}),

@@ -92,43 +92,27 @@ document.querySelectorAll('input[name=video][data-max]').forEach(field=>{
 (() => {
   const form=document.querySelector('#activateCreators');
   if(!form)return;
-  const toggle=form.querySelector('#allCreators');
-  const include=form.querySelector('[name=include_inactive]');
-  const items=Array.from(form.querySelectorAll('[name=creator_selection]'));
-  const review=form.querySelector('#reviewActivation');
-  const dialog=form.querySelector('#activationDialog');
-  function update(){
-    const usable=items.filter(item=>!item.disabled);
-    const count=usable.filter(item=>item.checked).length;
-    toggle.disabled=!usable.length;
-    toggle.checked=count>0 && count===usable.length;
-    toggle.indeterminate=count>0 && count<usable.length;
-    review.disabled=!count;
-    review.querySelector('span').textContent=count;
+  const all=form.querySelector('#allCreators'), items=[...form.querySelectorAll('[name=creator_selection]')], button=form.querySelector('#reviewActivation');
+  const action=form.elements.bulk_action, mode=form.elements.mode;
+  function refresh(){
+    const n=items.filter(e=>e.checked).length;
+    all.checked=n>0 && n===items.length;
+    all.indeterminate=n>0 && n<items.length;
+    button.disabled=!n || !action.value;
+    button.querySelector('span').textContent=n;
+    form.querySelector('#bulkCompose').hidden=!['notice','wa'].includes(action.value);
+    form.querySelectorAll('[data-for]').forEach(el=>el.hidden=el.dataset.for!==action.value);
+    form.querySelector('#bulkTemplate').hidden=mode.value!=='template';
+    form.querySelector('#featureHint').hidden=action.value!=='feature';
+    form.elements.title.required=action.value==='notice';
+    form.elements.template.required=action.value==='wa' && mode.value==='template';
+    form.elements.body.required=action.value==='notice'||(action.value==='wa' && mode.value==='text');
   }
-  function permissions(){
-    items.filter(item=>item.hasAttribute('data-protected')).forEach(item=>{
-      item.disabled=!include.checked;
-      if(item.disabled)item.checked=false;
-    });
-    update();
-  }
-  include.onchange=permissions;
-  toggle.onchange=()=>items.forEach(item=>item.checked=!item.disabled && toggle.checked);
-  form.addEventListener('change',update);
-  review.onclick=()=>{
-    const selected=items.filter(item=>item.checked && !item.disabled);
-    const protectedCount=selected.filter(item=>item.hasAttribute('data-protected')).length;
-    form.querySelector('#activationSummary').textContent='هيتم تفعيل '+selected.length+' حساب'+
-      (protectedCount?'، منهم '+protectedCount+' حساب موقوف أو مخفي.':'.');
-    dialog.showModal();
-  };
-  form.querySelector('#cancelActivation').onclick=()=>dialog.close();
-  form.addEventListener('submit',event=>{
-    if(!dialog.open || event.submitter?.value!=='yes')event.preventDefault();
-  });
-  window.addEventListener('pageshow',permissions);
-  permissions();
+  all.onchange=()=>items.forEach(el=>el.checked=all.checked);
+  form.addEventListener('change',refresh);
+  form.addEventListener('formdata',e=>{if(all.checked)e.formData.delete('creator_selection')});
+  window.addEventListener('pageshow',refresh);
+  refresh();
 })();
 
 ;(() => {

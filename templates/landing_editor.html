@@ -1,0 +1,8 @@
+<div class="panel form">
+<div class=bar><h3>الواجهة الرئيسية</h3><a class=outline target=_blank rel=noopener href="/">عرض الموقع ↗</a></div>
+<p>الأرقام بتتحدّث تلقائيًا من بيانات طلّة. اختيار المواهب وإزالتها من <a class=text href="/panel/people/?missing=ready">صانعات المحتوى</a>.</p>
+<div class=flex>{% for o in featured %}<a href="/panel/person/{{ o.pk }}/" class=tag>{{ o.name }}</a>{% empty %}<small>مفيش مواهب مختارة متاحة للعرض حاليًا. القسم هيفضل مخفي لحد اختيار حساب مؤهل.</small>{% endfor %}</div>
+<form method=post class=homeEditor>{% csrf_token %}
+{% for field in home_form %}{% if field.name == 'headline' %}<h3>العنوان والوصف</h3>{% elif field.name == 'why_on' %}<h3>الأقسام والعدادات</h3>{% elif field.name == 'badge' %}<h3>الأزرار والمزايا</h3>{% elif field.name == 'why' %}<h3>مميزات البراند</h3>{% elif field.name == 'talent' %}<h3>المواهب وتسميات الأرقام</h3>{% endif %}
+<label class="{% if field.field.widget.input_type == 'checkbox' %}homeSwitch{% endif %}">{{ field.label }} {{ field }}{{ field.errors }}</label>{% endfor %}
+<button class=solid>حفظ الواجهة الرئيسية</button></form></div>

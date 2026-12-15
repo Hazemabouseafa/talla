@@ -3,6 +3,7 @@ from datetime import timedelta
 from . import credits
 from . import moderation
 from . import whatsapp
+from . import creator_tools, landing
 from .models import Pack, Entry, Offer, ChatGuard
 
 from django import forms
@@ -228,8 +229,10 @@ def policy(r, page):
     return render(r, "policy.html", dict(ctx(r), page=page))
 
 
+@never_cache
 def home(r):
-    return render(r, "home.html", ctx(r))
+    context = ctx(r)
+    return render(r, "home.html", {**context, **landing.context(context["site"])})
 
 
 def check(ok):
@@ -863,6 +866,7 @@ def dashboard(r, page="", pk=None):
         nav = nav + [
             ("credits", "إدارة الرصيد", 7),
             ("whatsapp", "واتساب · ArabyBot", 3),
+            ("landing", "الواجهة الرئيسية", 13),
             ("moderation", "التفاوض والفلتر", 8),
         ]
     titles = {**EXTRA, **{k: t for k, t, i in nav}}
@@ -1019,6 +1023,13 @@ def dashboard(r, page="", pk=None):
             ]
             + [credits.PackForm()],
         )
+    if page == "landing":
+        check(manager)
+        editor_form = landing.LandingForm(cfg, r.POST if post else None)
+        if post and editor_form.is_valid():
+            editor_form.save(cfg)
+            return back(r, "landing/", "اتحفظت إعدادات الصفحة الرئيسية")
+        return show(home_form=editor_form, featured=landing.featured(cfg))
     if page == "whatsapp":
         check(manager)
         return whatsapp.panel(r, show)
@@ -1110,6 +1121,10 @@ def dashboard(r, page="", pk=None):
                 a = a.filter(**{k: r.GET[k]})
         if r.GET.get("price", "").isdigit() and len(r.GET["price"]) < 11:
             a = a.filter(price__lte=int(r.GET["price"]))
+        if manager and page == "people":
+            a = creator_tools.filters(r, a, context)
+            if post and "confirm_activation" not in r.POST:
+                return creator_tools.bulk(r, a, show)
         if post:
             check(manager and page == "people")
             return activate_creators(r, a)
@@ -1150,7 +1165,7 @@ def dashboard(r, page="", pk=None):
         if manager:
             fields += " state"
         else:
-            fields += " wa_updates" + (" wa_invites" if c else "")
+            fields += " wa_updates" + (" wa_invites showcase_ok" if c else "")
         form = editor(r, Profile, fields, o) if editing else None
         onboarding = ""
         brand_setup = b and page == "profile" and r.session.get("brand_setup") == p.pk

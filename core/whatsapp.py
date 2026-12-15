@@ -132,6 +132,8 @@ class Broadcast(forms.Form):
 
 def content(data, p, deal=None):
     link = "https://" + settings.HOST + "/panel/" + (f"deal/{deal.pk}/" if deal else "")
+    if data.get("profile_link"):
+        link += "profile/"
 
     def expand(value):
         return value.replace("{link}", link).replace(
@@ -181,12 +183,14 @@ def invite(deal):
     )
 
 
-def recipients(group):
+def recipients(group, selection=None):
     rows = (
         Profile.objects.filter(state="active", wa_updates=True)
         .exclude(phone="")
         .order_by("phone", "pk")
     )
+    if selection is not None:
+        rows = rows.filter(pk__in=selection)
     if group != "all":
         rows = rows.filter(role=group)
     return list(rows.distinct("phone"))
@@ -217,7 +221,7 @@ def enqueue(r, token):
     if WhatsAppJob.objects.filter(batch=batch).exists():
         messages.info(r, "الدفعة دي اتسجلت بالفعل.")
         return
-    rows = recipients(data["audience"])
+    rows = recipients(data["audience"], preview.get("selection"))
     if digest(rows) != preview["digest"]:
         messages.error(r, "قائمة المستلمين اتغيرت. اعمل معاينة جديدة.")
         return

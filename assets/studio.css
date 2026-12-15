@@ -119,3 +119,34 @@ dialog.creatorZoom button{display:block;border:0;border-radius:24px;color:#27184
 @media(max-width:640px){
  #app .talentIntro .creatorFrame.portrait,#app .talentIntro .creatorFallback.portrait{width:min(62vw,220px);align-self:center}
 }
+
+.creatorMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px;margin-bottom:20px}
+.creatorMetrics a{background:white;border:1px solid #ece6f5;border-radius:18px;padding:14px;color:#5f5273;font-weight:600}
+.creatorMetrics a:hover,.creatorMetrics a:first-child{background:#f0e9ff;border-color:#d2bdfb}
+.creatorMetrics b{display:block;color:#6630ca;font-size:26px}
+#app #bulkCompose label{display:grid;gap:5px;margin:10px 0;cursor:default}
+#bulkCompose,#bulkTemplate,.sampleNotice{padding:15px;background:#f8f5fe;border-radius:15px;margin-bottom:15px;overflow-wrap:anywhere}
+#bulkCompose[hidden],#bulkTemplate[hidden],#bulkCompose [hidden]{display:none!important}
+#app .bulkBar select{width:auto;max-width:100%}
+#app .bulkList .item:has(:checked){border-radius:12px}
+#app .bulkList small{line-height:1.7;white-space:normal}
+.homeEditor{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.homeEditor h3,.homeEditor button,.homeEditor label:has(textarea){grid-column:1/-1}
+.homeEditor h3{margin:16px 0 4px}
+.homeEditor input,.homeEditor textarea{max-width:100%}
+#app .homeSwitch,#app #visibility .entry{display:flex;align-items:center;gap:10px}
+#app #visibility .entry{flex-direction:row-reverse;justify-content:flex-end}
+#app #visibility input,#app .homeSwitch input{width:20px;height:20px;min-height:0;flex:none;accent-color:#7035df}
+@media(max-width:680px){.homeEditor{grid-template-columns:1fr}.bulkBar select{flex:1 1 100%}.creatorMetrics{gap:8px}.creatorMetrics a{padding:10px}}
+
+
+#app .creatorMetrics+.tools select{flex:1 1 172px;min-width:min(172px,100%)}
+#app .creatorMetrics+.tools select[name=missing]{flex-basis:246px}
+@media(max-width:640px){
+ .creatorMetrics a:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:6px 14px}
+ .creatorMetrics a:not(:first-child){padding:8px 10px}
+ .creatorMetrics b{line-height:1.35}
+ #app .creatorMetrics+.tools select,#app .creatorMetrics+.tools input:not([type=hidden]),#app .creatorMetrics+.tools button.cityTrigger{flex:1 1 46%;min-width:0;width:46%;font-size:13px;padding-inline:8px}
+ #app .creatorMetrics+.tools input[name=q],#app .creatorMetrics+.tools select[name=missing]{flex-basis:100%}
+}
+@media(max-width:365px){#app .creatorMetrics+.tools select,#app .creatorMetrics+.tools input:not([type=hidden]),#app .creatorMetrics+.tools button.cityTrigger{flex-basis:100%;width:100%}}

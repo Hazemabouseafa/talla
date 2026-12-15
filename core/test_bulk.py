@@ -114,3 +114,104 @@ class BulkTests(TestCase):
         response = self.client.get("/panel/reports/")
         self.assertContains(response, "Former member")
         self.assertNotContains(response, "reportAuthor")
+
+    def test_filter_scoped_verification_and_reminder(self):
+        first, second = self.pending[:2]
+        Profile.objects.filter(pk=second.pk).update(photo="portfolio/file.jpg")
+        page = self.path + "?missing=photo&verified=no"
+        self.assertNotContains(
+            self.client.get(page), f'value="{second.pk}" aria-label="تحديد'
+        )
+        res = self.client.post(
+            page,
+            dict(
+                bulk_action="verify",
+                creator_selection=[first.pk, second.pk, self.brand.pk],
+            ),
+        )
+        self.assertEqual(res.context["target_count"], 1)
+        self.client.post(
+            page, dict(approval=res.context["confirmation"], confirm="yes")
+        )
+        self.assertEqual(list(Profile.objects.filter(verified=True)), [first])
+        page = self.path + "?verified=yes&missing=neither"
+        res = self.client.post(page, dict(bulk_action="remind", all_results="yes"))
+        for _ in range(2):
+            self.client.post(
+                page, dict(approval=res.context["confirmation"], confirm="yes")
+            )
+        self.assertEqual(Event.objects.filter(target=first, kind="notice").count(), 1)
+        self.assertIn("فيديو", Event.objects.get(target=first).message)
+
+    def test_bulk_whatsapp_is_scoped(self):
+        from .models import WhatsAppConfig, WhatsAppJob
+
+        WhatsAppConfig.objects.create(pk=1, sealed=b"test", enabled=True)
+        for i, p in enumerate(self.pending[:3]):
+            Profile.objects.filter(pk=p.pk).update(
+                state="active", phone=f"20100000000{i}", wa_updates=i != 1
+            )
+        res = self.client.post(
+            self.path,
+            dict(
+                bulk_action="wa",
+                creator_selection=[p.pk for p in self.pending[:2]],
+                mode="template",
+                template="reminder",
+                language="ar",
+                body="{link}",
+            ),
+        )
+        self.assertEqual(res.context["target_count"], 1)
+        self.assertFalse(WhatsAppJob.objects.exists())
+        self.client.post(
+            self.path, dict(approval=res.context["confirmation"], confirm="yes")
+        )
+        self.assertEqual(WhatsAppJob.objects.get().recipient_id, self.pending[0].pk)
+
+    def test_landing_settings(self):
+        from .landing import DEFAULT
+        from .models import Clip
+        from .test_uploads import photo
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp, self.settings(MEDIA_ROOT=tmp):
+            p = self.pending[0]
+            p.state = "active"
+            p.bio = "test"
+            p.phone = "201000000000"
+            p.name = "نور عادل"
+            p.photo = photo()
+            p.showcase_ok = True
+            p.save()
+            Clip.objects.create(creator=p, video="portfolio/movie.mp4")
+            res = self.client.post(
+                self.path + "?missing=ready",
+                dict(bulk_action="feature", all_results="yes"),
+            )
+            self.client.post(
+                self.path + "?missing=ready",
+                dict(approval=res.context["confirmation"], confirm="yes"),
+            )
+            self.assertContains(self.client.get("/panel/landing/"), "نور عادل")
+            self.client.post(
+                "/panel/landing/",
+                dict(
+                    DEFAULT,
+                    headline="لكل موهبة فرصة،",
+                    accent="ولكل براند طلّة.",
+                    intro="طلّة",
+                    brands_on=False,
+                ),
+            )
+            self.client.logout()
+            res = self.client.get("/")
+            self.assertContains(res, "ولكل براند طلّة.")
+            self.assertNotContains(res, "براند مسجّل")
+            url = f"/featured/{p.pk}/"
+            self.assertContains(res, url)
+            self.assertNotContains(res, "نور عادل")
+            self.assertNotContains(res, p.phone)
+            self.assertEqual(self.client.get(url).status_code, 200)
+            Profile.objects.filter(pk=p.pk).update(showcase_ok=False)
+            self.assertEqual(self.client.get(url).status_code, 404)

@@ -83,6 +83,11 @@ class PortfolioMedia(models.Model):
 
 
 class Profile(PortfolioMedia):
+    showcase_ok = models.BooleanField(
+        default=False,
+        verbose_name="أوافق على ظهور صورتي واسمي الأول وتخصصي في الصفحة الرئيسية لو اختارتني إدارة طلّة",
+    )
+    featured = models.BooleanField(default=False)
     wa_invites = models.BooleanField(
         default=False,
         verbose_name="أوافق على استلام إشعارات دعوات التعاون من طلّة على واتساب",
@@ -171,6 +176,7 @@ class Payment(models.Model):
 
 
 class Site(models.Model):
+    landing = models.JSONField(default=dict, blank=True)
     negotiate = models.BooleanField(default=True, verbose_name="السماح بالعروض المعدّلة")
     change_price = models.BooleanField(default=True, verbose_name="تعديل الأجر")
     change_delivery = models.BooleanField(
@@ -208,11 +214,11 @@ class Site(models.Model):
     filter_chat = models.BooleanField(
         default=True, verbose_name="منع بيانات التواصل قبل الفتح"
     )
-    headline = models.CharField(max_length=42, default="موهبتك تستاهل")
-    accent = models.CharField(max_length=32, default="تطلع للنور")
+    headline = models.CharField(max_length=42, default="لكل موهبة فرصة،")
+    accent = models.CharField(max_length=32, default="ولكل براند طلّة.")
     intro = models.CharField(
         max_length=220,
-        default="اعرضي شغلك مجانًا وتعاوني مع براندات بتدور على فيديوهات بطريقتك وبميزانية تناسبكم.",
+        default="طلّة بتجمع البراندات مع صانعات محتوى UGC في مصر. اكتشف مواهب جديدة، انشر حملتك مجانًا، واتفق على محتوى حقيقي يناسب ميزانيتك.",
     )
     registration = models.BooleanField(default=True)
     moderation = models.BooleanField(default=False)
@@ -414,6 +420,7 @@ class Impression(models.Model):
 
 
 class Event(models.Model):
+    batch_key = models.CharField(max_length=40, null=True, unique=True)
     actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     title = models.CharField(max_length=255)
     message = models.TextField(blank=True)

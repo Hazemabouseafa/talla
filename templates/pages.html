@@ -1,5 +1,5 @@
-{% load public_fields %}{% if page == 'people' or page == 'favorites' or page == 'campaigns' or page == 'brands' or page == 'direct' or page == 'applications' or page == 'won' or page == 'history' %}
-<form class="tools flex">{% if brand_walk %}<input type=hidden name=guide value=brand>{% elif creator_walk %}<input type=hidden name=guide value=creator>{% endif %}<input name=q value="{{ q }}" placeholder="{% if collaboration_guide %}اسم الحملة أو الطرف التاني{% else %}بحث بالاسم{% endif %}">
+{% load public_fields %}{% if manager and page == 'people' and not confirmation %}{% include 'creator_metrics.html' %}{% endif %}{% if page == 'people' or page == 'favorites' or page == 'campaigns' or page == 'brands' or page == 'direct' or page == 'applications' or page == 'won' or page == 'history' %}
+{% if not confirmation %}<form class="tools flex">{% if brand_walk %}<input type=hidden name=guide value=brand>{% elif creator_walk %}<input type=hidden name=guide value=creator>{% endif %}<input name=q value="{{ q }}" placeholder="{% if collaboration_guide %}اسم الحملة أو الطرف التاني{% else %}بحث بالاسم{% endif %}">
 {% if page == 'people' or page == 'favorites' or page == 'campaigns' %}
 <select name=category aria-label="التخصص"><option value="">كل التخصصات</option>{% for n,cat in cats %}<option value="{{ n }}" {% if request.GET.category == n|stringformat:'s' %}selected{% endif %}>{{ cat }}</option>{% endfor %}</select>
 {% if page != 'campaigns' %}<select name=experience aria-label="الخبرة"><option value="">مستوى الخبرة</option><option value=new {% if request.GET.experience == 'new' %}selected{% endif %}>موهبة جديدة</option><option value=mid {% if request.GET.experience == 'mid' %}selected{% endif %}>خبرة متوسطة</option><option value=pro {% if request.GET.experience == 'pro' %}selected{% endif %}>محترفة</option></select>
@@ -7,7 +7,12 @@
 <input type=number min=0 name=price value="{{ request.GET.price }}" placeholder="أقصى سعر بالجنيه">{{ location.city }}{% endif %}
 {% elif page == 'direct' or page == 'applications' or page == 'won' and manager %}
 <select name=status aria-label="الحالة"><option value="">كل الحالات</option>{% for n,t in states %}<option value="{{ n }}" {% if request.GET.status == n|stringformat:'s' %}selected{% endif %}>{% if not n and page == 'direct' %}في الانتظار{% else %}{{ t }}{% endif %}</option>{% endfor %}</select>{% endif %}
-<button class=solid>بحث</button><a href="{{ request.path }}{% if brand_walk %}?guide=brand{% elif creator_walk %}?guide=creator{% endif %}">مسح الفلاتر</a></form>{% endif %}
+{% if manager and page == 'people' %}
+<select name=missing aria-label="بيانات البروفايل"><option value="">كل البروفايلات</option>{% for k,label in filters %}<option value="{{ k }}" {% if request.GET.missing == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<select name=verified aria-label="حالة التوثيق"><option value="">كل حالات التوثيق</option><option value=yes {% if request.GET.verified == "yes" %}selected{% endif %}>موثّقات</option><option value=no {% if request.GET.verified == "no" %}selected{% endif %}>غير موثّقات</option></select>
+<select name=percent aria-label="نسبة الاكتمال"><option value="">كل نسب الاكتمال</option>{% for n in levels %}<option value="{{ n }}" {% if request.GET.percent == n|stringformat:'s' %}selected{% endif %}>{{ n }}٪</option>{% endfor %}</select>
+{% endif %}
+<button class=solid>بحث</button><a href="{{ request.path }}{% if brand_walk %}?guide=brand{% elif creator_walk %}?guide=creator{% endif %}">مسح الفلاتر</a></form>{% endif %}{% endif %}
 {% if page == 'people' or page == 'favorites' or page == 'brands' %}
 {% if manager and page == 'people' %}{% include "bulk.html" %}
 {% elif manager %}<div class=panel>{% include 'people.html' %}</div>{% else %}
@@ -53,6 +58,7 @@
 <form method=post class="panel form">{% csrf_token %}<label>اسم البراند<input required name=name></label><label>البريد المرتبط بحساب Google<input required name=email type=email></label><button class=solid>حجز الحساب</button></form>
 {% elif page == 'offers' %}<section class=panel><div class=bar><h3>عروض بانتظار الرد أو فتح التواصل</h3>{% if manager %}<a href="/panel/moderation/">إعدادات التفاوض</a>{% endif %}</div>
 {% for x in rows %}{% with current=x.offers.last %}<a class=item href="/panel/deal/{{ x.pk }}/"><div class=grow><strong>{% public_field x.campaign "title" %} · #{{ x.pk }}</strong><small>{% if not c %}{% public_field x.creator "name" b %} · {% endif %}{% if not b %}{% public_field x.campaign.brand "name" %} · {% endif %}{{ current.total }} جنيه · {{ current.delivery|date:"Y-m-d" }}</small></div><span class=tag>{% if x.status == 7 %}بانتظار فتح التواصل{% elif current.by_creator %}بانتظار البراند{% else %}بانتظار صانعة المحتوى{% endif %}</span></a>{% endwith %}{% empty %}<p>مفيش عروض معلقة. تقدر تراجع الطلبات من الدعوات والتقديمات.</p>{% endfor %}</section>
+{% elif page == 'landing' %}{% include 'landing_editor.html' %}
 {% elif page == 'whatsapp' %}{% include 'whatsapp.html' %}
 {% elif page == 'moderation' %}{% include 'moderation.html' %}
 {% elif page == 'credits' or page == 'contacts' %}{% include 'credits.html' %}
@@ -63,7 +69,7 @@
 {% elif page == 'reports' or page == 'history' or page == 'alerts' %}
 {% if page == 'reports' and not manager or page == 'alerts' and manager %}
 <form method=post class="panel form">{% csrf_token %}{% if manager %}<label>المستلمين<select name=audience><option value=all>الجميع</option><option value=creator>صانعات المحتوى</option><option value=brand>البراندات</option></select></label><label>العنوان<input name=title required></label>{% endif %}<label>التفاصيل<textarea name=message required maxlength=1500></textarea></label><button class=solid>{% if manager %}نشر الإشعار{% else %}إرسال البلاغ{% endif %}</button></form>{% endif %}
-<div class="panel space">{% for e in events %}<div class=item><span class=symbol data-icon=8></span><div class=grow><strong>{% include "report_author.html" %}</strong><small>{{ e.created|date:'Y-m-d H:i' }}{% if page == 'history' %} · {{ e.actor.email }}{% endif %}</small><p>{{ e.message }}</p></div>
+<div class="panel space">{% for e in events %}<div class=item><span class=symbol data-icon=8></span><div class=grow><strong>{% include "report_author.html" %}</strong><small>{{ e.created|date:'Y-m-d H:i' }}{% if page == 'history' %} · {{ e.actor.email }}{% endif %}</small><p>{{ e.message }}</p>{% if c and e.title == "كمّلي بروفايلك على طلّة" %}<a class=text href="/panel/profile/">كمّلي بروفايلك ←</a>{% endif %}</div>
 {% if page == 'reports' %}<span class=tag>{% if e.closed %}تم الحل{% else %}مفتوح{% endif %}</span>{% endif %}
 {% if manager and page == 'reports' or manager and page == 'alerts' and not e.target %}<form method=post>{% csrf_token %}<button name=pk value="{{ e.pk }}" class=text>{% if page == 'alerts' %}سحب{% elif e.closed %}إعادة فتح{% else %}تم الحل{% endif %}</button></form>{% endif %}</div>{% empty %}<p>مفيش عناصر حاليًا.</p>{% endfor %}</div>
 {% endif %}

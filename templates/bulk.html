@@ -1,16 +1,30 @@
-<form method="post" class="panel bulkList" id="activateCreators">
+{% if confirmation %}
+<section class="panel form batchReview">
+<span class=tag>مراجعة قبل التنفيذ</span><h3>{{ operation }}</h3>
+<p>المحدد {{ selected_count }} · هيتطبق على <strong>{{ target_count }}</strong> {% if action == "wa" %}رقم واتساب مختلف من الحسابات النشطة الموافقة على رسائل الإدارة{% else %}حساب{% endif %}</p>
+<div class=flex>{% for member in targets %}<span class=tag>{{ member.name }} · #{{ member.pk }}</span>{% endfor %}{% if target_count > 12 %}<small>وعرضنا أول ١٢ بس</small>{% endif %}</div>
+{% if sample %}<div class=sampleNotice><small>معاينة لأول مستلم</small>
+{% if action == "wa" %}{% if sample.template %}<h3>{{ sample.template }} · {{ sample.language }}</h3>{% for val in sample.variables %}<p dir=auto>{{ val }}</p>{% endfor %}{% else %}<p dir=auto>{{ sample.text|linebreaksbr }}</p>{% endif %}
+{% else %}<h3>{{ sample.title }}</h3><p>{{ sample.message|linebreaksbr }}</p>{% endif %}</div>{% endif %}
+{% if action == 'block' %}<p>الحسابات دي مش هتقدر تدخل اللوحة أو تظهر للبراندات لحد إعادة التفعيل.</p>{% endif %}
+<form method=post class=flex>{% csrf_token %}<input type=hidden name=approval value="{{ confirmation }}"><button class=solid name=confirm value=yes>تأكيد · {{ target_count }}</button><a class=outline href="{{ request.get_full_path }}">إلغاء</a></form>
+</section>
+{% else %}
+<form method=post class="panel bulkList" id=activateCreators>
 {% csrf_token %}
-<div class="bulkBar">
-  <div><strong>تفعيل صانعات المحتوى</strong><small>{{ people|length }} حساب في النتائج · الحسابات النشطة مش هتتغيّر</small></div>
-  <label><input id="allCreators" type="checkbox"> تحديد الكل في النتائج</label>
-  <button type="button" class="btn primary" id="reviewActivation" disabled>تفعيل المحددات (<span>0</span>)</button>
+<div class=bulkBar>
+<label><input id=allCreators type=checkbox name=all_results value=yes> تحديد كل النتائج ({{ people|length }})</label>
+<select name=bulk_action required aria-label="الإجراء الجماعي"><option value="">اختار إجراء</option>{% for code,label in actions %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+<button type=submit class="btn primary" id=reviewActivation disabled>معاينة (<span>0</span>)</button>
 </div>
-<label class="includeInactive"><input type="checkbox" name="include_inactive" value="yes"> السماح بتحديد الحسابات الموقوفة والمخفية كمان</label>
+<div id=bulkCompose hidden>
+<div data-for=wa hidden><p>هنبعت مرة واحدة لكل رقم نشط وموافق. استخدم قالب معتمد خارج نافذة الـ٢٤ ساعة. ممكن تُطبق رسوم.</p>
+<label>نوع الرسالة<select name=mode><option value=template>قالب معتمد</option><option value=text>نص حر خلال ٢٤ ساعة</option></select></label>
+<div id=bulkTemplate><label>اسم القالب<input name=template maxlength=160></label><label>اللغة<input name=language value=ar maxlength=15></label></div>
+<small>للقالب اكتب المتغيّرات بالترتيب، كل قيمة في سطر. استخدم <bdi>{name}</bdi> للاسم و<bdi>{link}</bdi> لرابط استكمال البروفايل.</small></div>
+<div data-for=notice hidden><label>عنوان الإشعار<input name=title maxlength=180></label><small>استخدم <bdi>{name}</bdi> للاسم و<bdi>{missing}</bdi> للبيانات الناقصة.</small></div>
+<label>الرسالة أو متغيّرات القالب<textarea rows=4 name=body maxlength=1300></textarea></label>
+</div>
+<p id=featureHint hidden>الظهور متاح للحسابات النشطة المكتملة اللي وافقت على الظهور وعندها فيديو ظاهر. ترتيب العرض للموثّقات الأول ثم الأحدث.</p>
 {% include 'people.html' with bulk=True %}
-<dialog id="activationDialog" aria-labelledby="activateTitle">
-  <h3 id="activateTitle">تأكيد تفعيل الحسابات</h3>
-  <p id="activationSummary"></p>
-  <p>كل صانعة محتوى هيوصلها إشعار وتقدر تبدأ التقديم على الحملات. شارة التوثيق منفصلة.</p>
-  <div class="quick"><button class="btn primary" type="submit" name="confirm_activation" value="yes">تأكيد التفعيل</button><button type="button" class="btn secondary" id="cancelActivation" autofocus>رجوع</button></div>
-</dialog>
-</form>
+</form>{% endif %}
