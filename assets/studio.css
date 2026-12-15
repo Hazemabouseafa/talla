@@ -96,3 +96,26 @@
 body[data-page=whatsapp] .item{flex-wrap:wrap;overflow-wrap:anywhere}
 body[data-page=whatsapp] .panel form{display:grid;gap:12px;margin:12px 0}
 body[data-page=whatsapp] .panel input:not([type=checkbox]),body[data-page=whatsapp] textarea{max-width:100%;min-width:0}
+
+#app .creatorFrame{display:block;position:relative;isolation:isolate;overflow:hidden;flex:none;background:#f3eff9;border-radius:10px}
+#app .creatorFrame.poster,#app .creatorFallback.poster{aspect-ratio:4/5;border-radius:18px}
+#app .creatorFrame.poster{margin-bottom:16px}
+#app .talentIntro .creatorFrame.portrait,#app .talentIntro .creatorFallback.portrait{width:clamp(140px,17vw,194px);height:auto;aspect-ratio:4/5;border-radius:20px}
+#app .creatorFrame .creatorBackdrop,#app .creatorFrame .creatorImage{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;object-position:center;border:0;border-radius:0;margin:0}
+#app .creatorFrame .creatorBackdrop{object-fit:cover;transform:scale(1.2);filter:blur(18px);opacity:.52;pointer-events:none}
+#app .creatorFrame .creatorImage{box-sizing:border-box;padding:6px}
+#app .creatorFrame.photo{border-radius:9px}
+#app .creatorFrame.photo .creatorImage{padding:3px}
+#app .profileHeading .creatorFrame.photo{border-radius:14px}
+#app .profileHeading .creatorFrame.photo .creatorImage{padding:4px}
+#app button.enlargeCreator{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:flex-end;cursor:zoom-in;width:100%;height:100%;border:0;background:transparent;box-shadow:none;padding:10px;color:white;border-radius:inherit;transform:none}
+#app button.enlargeCreator:focus-visible{outline:3px solid #7040d0;outline-offset:-4px}
+#app .enlargeCreator svg{background:#211735a8;border-radius:50%;padding:6px;width:30px;height:30px;box-sizing:border-box;transition:background .2s}
+#app button.enlargeCreator:hover svg{background:#54339a}
+dialog.creatorZoom{position:fixed;inset:0;margin:auto;padding:0;border:0;max-width:96vw;max-height:96dvh;background:transparent;box-shadow:none;overflow:visible}
+dialog.creatorZoom::backdrop{background:rgba(20,13,35,.87)}
+dialog.creatorZoom img{display:block;width:auto;height:auto;max-width:94vw;max-height:calc(94dvh - 54px);object-fit:contain}
+dialog.creatorZoom button{display:block;border:0;border-radius:24px;color:#271842;background:white;margin:0 auto 10px;padding:8px 18px;font:inherit;cursor:pointer}
+@media(max-width:640px){
+ #app .talentIntro .creatorFrame.portrait,#app .talentIntro .creatorFallback.portrait{width:min(62vw,220px);align-self:center}
+}

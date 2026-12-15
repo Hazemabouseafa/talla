@@ -130,3 +130,26 @@ document.querySelectorAll('input[name=video][data-max]').forEach(field=>{
   window.addEventListener('pageshow',permissions);
   permissions();
 })();
+
+;(() => {
+  const photos = document.querySelectorAll('.enlargeCreator')
+  if (!photos.length || typeof HTMLDialogElement === 'undefined') return
+  const zoom = document.createElement('dialog')
+  zoom.className = 'creatorZoom'
+  zoom.setAttribute('aria-label','صورة صانعة المحتوى بالحجم الكامل')
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.textContent = 'إغلاق ×'
+  const image = document.createElement('img')
+  zoom.append(close, image)
+  document.body.append(zoom)
+  close.onclick = () => zoom.close()
+  zoom.onclick = e => { if (e.target === zoom) zoom.close() }
+  zoom.onclose = () => image.removeAttribute('src')
+  photos.forEach(button => button.onclick = () => {
+    const photo = button.parentElement.querySelector('.creatorImage')
+    image.src = photo.src
+    image.alt = photo.alt
+    zoom.showModal()
+  })
+})()
