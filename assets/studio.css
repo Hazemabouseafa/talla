@@ -72,3 +72,5 @@
 #verifyAllDialog{color:#392455;padding:24px;width:min(450px,92vw);border:0;border-radius:22px;line-height:1.8}
 #verifyAllDialog::backdrop{background:#1c103277}
 @media(max-width:600px){#app .verifyAll .btn{width:100%}}
+
+.item a.reportAuthor{color:#6737bb;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}

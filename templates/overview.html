@@ -5,7 +5,7 @@
 {% include "verify_all.html" %}
 <div class=split><div class=panel><div class=bar><h3>محتاج مراجعتك</h3><button class=text data-go="reports/">البلاغات ←</button></div>
 {% if reviews %}{% include 'people.html' with people=reviews %}{% endif %}{% if pending %}{% include 'camps.html' with camps=pending %}{% endif %}
-{% for e in tasks %}<div class=item><span class=symbol data-icon=8></span><div class=grow>{{ e.title }}<small>{{ e.message|truncatechars:60 }}</small></div><span class="tag wait">مفتوح</span><button class=text data-go="reports/">إدارة</button></div>{% endfor %}
+{% for e in tasks %}<div class=item><span class=symbol data-icon=8></span><div class=grow>{% include "report_author.html" %}<small>{{ e.message|truncatechars:60 }}</small></div><span class="tag wait">مفتوح</span><button class=text data-go="reports/">إدارة</button></div>{% endfor %}
 {% for pay in dues %}<div class=item><span class=symbol data-icon=7></span><div class=grow>طلب دفع · {{ pay.profile.name }}<small>{{ pay.profile.user.get_full_name|default:pay.profile.user.email }} · {{ pay.egp }} جنيه</small></div><span class="tag wait">معلّق</span><button class=text data-go="plans/#request-{{ pay.pk }}">مراجعة</button></div>{% endfor %}
 {% if fresh %}{% include 'rows.html' with rows=fresh %}{% endif %}
 {% if not reviews and not pending and not fresh and not dues and not tasks %}<p>مفيش عناصر محتاجة مراجعة حاليًا.</p>{% endif %}</div>

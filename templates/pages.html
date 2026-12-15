@@ -60,7 +60,7 @@
 {% elif page == 'reports' or page == 'history' or page == 'alerts' %}
 {% if page == 'reports' and not manager or page == 'alerts' and manager %}
 <form method=post class="panel form">{% csrf_token %}{% if manager %}<label>المستلمين<select name=audience><option value=all>الجميع</option><option value=creator>صانعات المحتوى</option><option value=brand>البراندات</option></select></label><label>العنوان<input name=title required></label>{% endif %}<label>التفاصيل<textarea name=message required maxlength=1500></textarea></label><button class=solid>{% if manager %}نشر الإشعار{% else %}إرسال البلاغ{% endif %}</button></form>{% endif %}
-<div class="panel space">{% for e in events %}<div class=item><span class=symbol data-icon=8></span><div class=grow><strong>{{ e.title }}</strong><small>{{ e.created|date:'Y-m-d H:i' }}{% if page == 'history' %} · {{ e.actor.email }}{% endif %}</small><p>{{ e.message }}</p></div>
+<div class="panel space">{% for e in events %}<div class=item><span class=symbol data-icon=8></span><div class=grow><strong>{% include "report_author.html" %}</strong><small>{{ e.created|date:'Y-m-d H:i' }}{% if page == 'history' %} · {{ e.actor.email }}{% endif %}</small><p>{{ e.message }}</p></div>
 {% if page == 'reports' %}<span class=tag>{% if e.closed %}تم الحل{% else %}مفتوح{% endif %}</span>{% endif %}
 {% if manager and page == 'reports' or manager and page == 'alerts' and not e.target %}<form method=post>{% csrf_token %}<button name=pk value="{{ e.pk }}" class=text>{% if page == 'alerts' %}سحب{% elif e.closed %}إعادة فتح{% else %}تم الحل{% endif %}</button></form>{% endif %}</div>{% empty %}<p>مفيش عناصر حاليًا.</p>{% endfor %}</div>
 {% endif %}

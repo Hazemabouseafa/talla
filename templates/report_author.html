@@ -1,0 +1,1 @@
+{% if manager and e.kind == "report" and e.actor.profile %}بلاغ من <a class="reportAuthor" href="/panel/person/{{ e.actor.profile.pk }}/">{{ e.actor.profile.name|default:"صاحب البلاغ" }}</a>{% else %}{{ e.title }}{% endif %}

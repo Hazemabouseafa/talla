@@ -96,3 +96,21 @@ class BulkTests(TestCase):
         self.client.force_login(self.brand.user)
         self.assertEqual(self.client.post(path, data).status_code, 403)
         self.assertNotContains(self.client.get("/panel/"), "verifyAllDialog")
+
+    def test_report_links_use_submitting_profile(self):
+        for member in (self.pending[0], self.brand):
+            Event.objects.create(actor=member.user, kind="report", title="Report")
+        for page in ("/panel/", "/panel/reports/", "/panel/history/"):
+            response = self.client.get(page)
+            for member in (self.pending[0], self.brand):
+                url = f"/panel/person/{member.pk}/"
+                self.assertContains(response, f'class="reportAuthor" href="{url}"')
+                self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(self.brand.user)
+        self.assertNotContains(self.client.get("/panel/reports/"), "reportAuthor")
+
+    def test_missing_report_actor_keeps_title(self):
+        Event.objects.create(kind="report", title="Former member")
+        response = self.client.get("/panel/reports/")
+        self.assertContains(response, "Former member")
+        self.assertNotContains(response, "reportAuthor")

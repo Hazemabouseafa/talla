@@ -767,7 +767,7 @@ def dashboard(r, page="", pk=None):
         if manager and not page
         else 0
     )
-    reports = Event.objects.filter(kind="report")
+    reports = Event.objects.filter(kind="report").select_related("actor__profile")
     payments = Payment.objects.select_related("profile__user").order_by(
         models.Case(models.When(status="pending", then=0), default=1), "-created"
     )
@@ -1278,7 +1278,7 @@ def dashboard(r, page="", pk=None):
         return billing(r, p, context)
     if page == "history":
         check(manager)
-        return show(events=Event.objects.filter(title__icontains=q)[:150])
+        return show(events=Event.objects.select_related("actor__profile").filter(title__icontains=q)[:150])
     if page in ("reports", "alerts"):
         if page == "reports":
             if post:
