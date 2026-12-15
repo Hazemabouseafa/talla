@@ -83,6 +83,14 @@ class PortfolioMedia(models.Model):
 
 
 class Profile(PortfolioMedia):
+    wa_invites = models.BooleanField(
+        default=False,
+        verbose_name="أوافق على استلام إشعارات دعوات التعاون من طلّة على واتساب",
+    )
+    wa_updates = models.BooleanField(
+        default=False,
+        verbose_name="أوافق على استلام رسائل الإدارة والأخبار والعروض من طلّة على واتساب",
+    )
     verified = models.BooleanField(default=False)
     social_links = models.JSONField(default=dict, blank=True)
     media_field = "photo"
@@ -424,6 +432,46 @@ class GoogleConfig(models.Model):
     sealed = models.BinaryField()
     owner = models.EmailField()
     updated = models.DateTimeField(auto_now=True)
+
+
+class WhatsAppConfig(models.Model):
+    sealed = models.BinaryField(blank=True)
+    enabled = models.BooleanField(default=False, verbose_name="تشغيل إرسال واتساب")
+    automatic = models.BooleanField(
+        default=False, verbose_name="إرسال دعوات التعاون تلقائيًا"
+    )
+    sender = models.CharField(
+        max_length=15,
+        blank=True,
+        verbose_name="رقم الإرسال بكود الدولة (اختياري)",
+        validators=[RegexValidator(r"^[1-9][0-9]{7,14}$")],
+    )
+    template = models.CharField(
+        max_length=160, blank=True, verbose_name="اسم قالب الدعوة المعتمد"
+    )
+    language = models.CharField(max_length=15, default="ar", verbose_name="لغة القالب")
+    variables = models.TextField(
+        blank=True,
+        default="{name}\n{link}",
+        max_length=1500,
+        verbose_name="متغيّرات القالب بالترتيب، كل قيمة في سطر",
+    )
+
+
+class WhatsAppJob(models.Model):
+    reference = models.CharField(unique=True, max_length=100)
+    batch = models.CharField(max_length=40, db_index=True)
+    audience = models.CharField(max_length=12)
+    recipient = models.ForeignKey(Profile, on_delete=models.CASCADE)
+    deal = models.OneToOneField(Deal, null=True, on_delete=models.CASCADE)
+    destination = models.CharField(max_length=64)
+    content = models.JSONField()
+    status = models.CharField(max_length=16, default="pending", db_index=True)
+    remote_id = models.CharField(max_length=200, blank=True)
+    error = models.CharField(max_length=100, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    next_run = models.DateTimeField(default=timezone.now, db_index=True)
+    created = models.DateTimeField(auto_now_add=True)
 
 
 class Pack(models.Model):

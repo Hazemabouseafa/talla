@@ -1,0 +1,34 @@
+<section class="panel form">
+<div class=bar><h3>ربط ArabyBot</h3><span class=tag>{% if wa_config.instance.enabled and linked %}الإرسال مفعّل{% elif linked %}الإرسال متوقف{% else %}المفتاح غير مسجّل{% endif %}</span></div>
+<details {% if not linked or wa_config.errors %}open{% endif %}><summary>إعدادات الربط وإشعار الدعوة</summary>
+<p>اربط رقم واتساب في عربي بوت، ومن أدوات المطوّرين انسخ مفتاح الإرسال. المفتاح بيتحفظ مشفّر. وقف الإرسال لإيقاف معالجة الرسائل المنتظرة مؤقتًا.</p>
+<form method=post>{% csrf_token %}{{ wa_config.as_p }}
+<p>اختار قالب معتمد بمتغيّرات نصية في جسم الرسالة. استخدم <bdi>{name}</bdi> للاسم الأول و<bdi>{link}</bdi> لرابط الطلب. لو القالب ثابت سيب المتغيّرات فاضية.</p>
+<blockquote>مثال لاعتماده في عربي بوت<br>{% verbatim %}أهلًا {{1}}، وصلتك دعوة تعاون جديدة على طلّة. راجعي العرض وردّي من هنا {{2}}. تقدري توقفي التنبيهات من بروفايلك.{% endverbatim %}</blockquote>
+<button class=solid name=wa_action value=save>حفظ الربط</button></form></details>
+{% if linked %}<form method=post>{% csrf_token %}<button class=outline name=wa_action value=check>اختبار الاتصال بدون إرسال</button></form>{% endif %}
+</section>
+<section class="panel form space"><h3>رسالة مخصصة</h3>
+<p>الإرسال للحسابات النشطة الموافقة على رسائل الإدارة فقط، مرة واحدة لكل رقم. الرسالة الحرة متاحة لو المستلم راسل رقمك على واتساب خلال آخر ٢٤ ساعة. للرسائل الجماعية استخدم قالب معتمد. ممكن تُطبق رسوم.</p>
+<form method=post>{% csrf_token %}{{ wa_form.as_p }}
+<small>استخدم <bdi>{name}</bdi> للاسم الأول و<bdi>{link}</bdi> لرابط لوحة التحكم.</small>
+<button class=outline name=wa_action value=preview>معاينة وحساب المستلمين</button></form>
+{% if preview %}<form method=post class=waPreview>{% csrf_token %}<input type=hidden name=preview value="{{ preview.token }}">
+<h3>{{ preview.audience }} · {{ preview.count }} رقم</h3>
+{% if preview.sample.template %}<p>اسم القالب <bdi>{{ preview.sample.template }}</bdi> · {{ preview.sample.language }}</p>
+<small>عيّنة المتغيّرات بالترتيب من أول مستلم</small>{% for val in preview.sample.variables %}<p dir=auto>{{ val }}</p>{% empty %}بدون متغيّرات{% endfor %}
+{% else %}<p dir=auto>{{ preview.sample.text|linebreaksbr }}</p>{% endif %}
+<label><input type=checkbox name=confirm required value=yes>راجعت المعاينة وموافق على إرسال الدفعة دي. أي تعديل فوق محتاج معاينة جديدة.</label>
+<button name=wa_action value=send class=solid>تأكيد إرسال {{ preview.count }} رسالة</button></form>{% endif %}</section>
+<section class="panel space"><div class=bar><h3>سجل الإرسال</h3><a href="/panel/whatsapp/">عرض الكل</a></div>
+<div class=flex>{% for label,n in stats %}<span class=tag>{{ label }} · {{ n }}</span>{% endfor %}</div>
+{% for j in jobs %}<article class=item><div class=grow><a class=reportAuthor href="/panel/person/{{ j.recipient_id }}/">{{ j.recipient.name }}</a> · {{ j.group }}
+<small>{{ j.created|date:"Y-m-d H:i" }} · {{ j.content.template|default:"نص حر" }}{% if j.error %} · <bdi>{{ j.error }}</bdi>{% endif %}</small>
+{% if j.deal_id %}<a href="/panel/deal/{{ j.deal_id }}/">الطلب #{{ j.deal_id }}</a>{% else %}<a href="?batch={{ j.batch }}">تفاصيل الدفعة</a>{% endif %}</div>
+<span class=tag>{{ j.label }}</span>
+{% if j.status == 'pending' %}<form method=post onsubmit="return confirm('إلغاء كل الرسائل اللي لسه في الانتظار في الدفعة دي؟')">{% csrf_token %}<input type=hidden name=batch value="{{ j.batch }}"><button class=text name=wa_action value=cancel>إلغاء المنتظر بالدفعة</button></form>
+{% elif j.remote_id %}<form method=post>{% csrf_token %}<input type=hidden name=job value="{{ j.pk }}"><button class=text name=wa_action value=refresh>تحديث الحالة</button></form>{% endif %}</article>
+{% empty %}<p>لسه مفيش رسائل.</p>{% endfor %}
+{% if jobs.has_previous %}<a href="{% querystring logs=jobs.previous_page_number %}">السابق</a>{% endif %}
+{% if jobs.has_next %}<a href="{% querystring logs=jobs.next_page_number %}">التالي</a>{% endif %}
+</section>

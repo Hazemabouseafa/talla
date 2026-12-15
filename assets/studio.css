@@ -89,3 +89,10 @@
 .offerForm summary,.offerTerms summary{color:#6030b2;font-weight:700;cursor:pointer}
 .offerForm form{margin-top:14px;display:grid;gap:12px}
 .offerForm input,.offerForm select{width:100%;min-width:0;max-width:100%}
+
+#preferences .entry{display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:10px;margin:12px 0}
+#app #preferences input[type=checkbox],#app [name=enabled],#app [name=automatic],#app .waPreview input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#7040d0}
+.waPreview{padding:16px;background:#f6f1ff;border-radius:18px;overflow-wrap:anywhere}
+body[data-page=whatsapp] .item{flex-wrap:wrap;overflow-wrap:anywhere}
+body[data-page=whatsapp] .panel form{display:grid;gap:12px;margin:12px 0}
+body[data-page=whatsapp] .panel input:not([type=checkbox]),body[data-page=whatsapp] textarea{max-width:100%;min-width:0}

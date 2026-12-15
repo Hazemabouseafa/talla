@@ -344,3 +344,176 @@ class Credits(TestCase):
         self.assertNotContains(self.client.get("/panel/plans/"), "SPECIAL")
         self.assertContains(self.client.get("/panel/plans/?code=special"), "123 جنيه")
         self.assertEqual(self.client.post(self.url, dict(chat="test")).status_code, 403)
+
+    def setup_whatsapp(self):
+        from .models import WhatsAppConfig
+
+        self.client.force_login(self.owner)
+        page = "/panel/whatsapp/"
+        self.assertEqual(
+            self.client.post(
+                page,
+                dict(
+                    wa_action="save",
+                    secret="abk_example",
+                    enabled="on",
+                    automatic="on",
+                    language="ar",
+                    template="invite",
+                    variables="{name}\n{link}",
+                ),
+            ).status_code,
+            302,
+        )
+        self.assertNotContains(self.client.get(page), "abk_example")
+        self.assertNotIn(b"abk_example", bytes(WhatsAppConfig.objects.get().sealed))
+        return page
+
+    def test_whatsapp_invite(self):
+        from . import whatsapp
+        from unittest.mock import patch
+
+        page = self.setup_whatsapp()
+        self.client.force_login(self.b.user)
+        self.assertEqual(self.client.get(page).status_code, 404)
+        self.assertEqual(
+            self.client.post(page, {"wa_action": "preview"}).status_code, 404
+        )
+        self.c.wa_invites = True
+        self.c.save()
+        path = f"/panel/invite/{self.c.pk}/"
+        with patch("core.whatsapp.requests.request") as request:
+            self.client.post(
+                path,
+                dict(
+                    title="New",
+                    category=1,
+                    description="brief",
+                    kind="Review",
+                    price=100,
+                    delivery=timezone.localdate(),
+                ),
+            )
+            request.assert_not_called()
+            job = whatsapp.WhatsAppJob.objects.get()
+            whatsapp.invite(job.deal)
+            request.return_value.json.return_value = {
+                "success": True,
+                "id": 512,
+                "status": "accepted",
+            }
+            whatsapp.deliver()
+            whatsapp.deliver()
+            request.assert_called_once()
+            payload = request.call_args.kwargs["json"]
+            self.assertEqual(payload["to"], self.c.phone)
+            self.assertEqual(payload["variables"][0], "Artist")
+            self.assertIn(f"/panel/deal/{job.deal_id}/", payload["variables"][1])
+            self.assertNotIn(self.b.phone, str(payload))
+            job.refresh_from_db()
+            self.assertEqual(job.status, "accepted")
+            self.client.force_login(self.owner)
+            request.return_value.json.return_value = {
+                "success": True,
+                "status": "delivered",
+            }
+            self.client.post(page, dict(wa_action="refresh", job=job.pk))
+            job.refresh_from_db()
+            self.assertEqual(job.status, "delivered")
+
+    def test_whatsapp_broadcast(self):
+        from . import whatsapp
+        from unittest.mock import patch
+
+        page = self.setup_whatsapp()
+        Profile.objects.update(wa_updates=True)
+        for group, n in [("all", 2), ("creator", 1), ("brand", 1)]:
+            response = self.client.post(
+                page,
+                dict(
+                    wa_action="preview",
+                    audience=group,
+                    mode="template",
+                    template="news",
+                    language="ar",
+                    body="{name}",
+                ),
+            )
+            self.assertEqual(response.context["preview"]["count"], n)
+        token = response.context["preview"]["token"]
+        self.assertFalse(whatsapp.WhatsAppJob.objects.exists())
+        for _ in range(2):
+            self.client.post(page, dict(wa_action="send", preview=token, confirm="yes"))
+        job = whatsapp.WhatsAppJob.objects.get()
+        self.assertEqual(job.recipient, self.b)
+        Profile.objects.update(wa_updates=False)
+        with patch("core.whatsapp.requests.request") as request:
+            whatsapp.deliver()
+            request.assert_not_called()
+        job.refresh_from_db()
+        self.assertEqual(job.status, "skipped")
+
+    def test_whatsapp_retry(self):
+        from . import whatsapp
+        from unittest.mock import patch
+
+        page = self.setup_whatsapp()
+        Profile.objects.filter(pk=self.b.pk).update(wa_updates=True)
+        res = self.client.post(
+            page,
+            dict(wa_action="preview", audience="all", mode="text", body="Hi {name}"),
+        )
+        self.client.post(
+            page,
+            dict(
+                wa_action="send", preview=res.context["preview"]["token"], confirm="yes"
+            ),
+        )
+        with patch(
+            "core.whatsapp.api",
+            side_effect=[
+                {"error_code": "TRY_AGAIN"},
+                {"error_code": "UNCERTAIN", "id": 22},
+            ],
+        ) as api:
+            whatsapp.deliver()
+            whatsapp.WhatsAppJob.objects.update(next_run=timezone.now())
+            whatsapp.deliver()
+            self.assertEqual(
+                api.call_args_list[0].args[2], api.call_args_list[1].args[2]
+            )
+            self.assertEqual(api.call_args.args[2]["text"], "Hi Studio")
+            self.assertEqual(whatsapp.WhatsAppJob.objects.get().status, "uncertain")
+
+    def test_whatsapp_consent_and_phone_change(self):
+        from . import whatsapp
+        from unittest.mock import patch
+
+        self.setup_whatsapp()
+        self.client.force_login(self.c.user)
+        path = "/panel/profile/"
+        self.assertContains(self.client.get(path), "wa_invites")
+        data = dict(
+            name="Artist",
+            phone=self.c.phone,
+            category=1,
+            experience="new",
+            city="القاهرة",
+            wa_invites="on",
+        )
+        self.client.post(path, data)
+        self.c.refresh_from_db()
+        self.assertTrue(self.c.wa_invites)
+        self.assertFalse(self.c.wa_updates)
+        self.camp.direct = True
+        self.camp.save()
+        whatsapp.invite(self.x)
+        self.client.post(path, dict(data, phone="201000000004"))
+        with patch("core.whatsapp.requests.request") as request:
+            whatsapp.deliver()
+            request.assert_not_called()
+        self.assertEqual(whatsapp.WhatsAppJob.objects.get().status, "skipped")
+        data.pop("wa_invites")
+        self.client.post(path, data)
+        self.c.refresh_from_db()
+        self.assertFalse(self.c.wa_invites)

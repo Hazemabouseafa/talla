@@ -2,6 +2,7 @@ from calendar import monthrange
 from datetime import timedelta
 from . import credits
 from . import moderation
+from . import whatsapp
 from .models import Pack, Entry, Offer, ChatGuard
 
 from django import forms
@@ -861,6 +862,7 @@ def dashboard(r, page="", pk=None):
     if manager:
         nav = nav + [
             ("credits", "إدارة الرصيد", 7),
+            ("whatsapp", "واتساب · ArabyBot", 3),
             ("moderation", "التفاوض والفلتر", 8),
         ]
     titles = {**EXTRA, **{k: t for k, t, i in nav}}
@@ -1017,6 +1019,9 @@ def dashboard(r, page="", pk=None):
             ]
             + [credits.PackForm()],
         )
+    if page == "whatsapp":
+        check(manager)
+        return whatsapp.panel(r, show)
     if page == "offers":
         return show(rows=deals.filter(status__in=[6, 7]).order_by("-updated"))
     if page == "google":
@@ -1144,6 +1149,8 @@ def dashboard(r, page="", pk=None):
         )
         if manager:
             fields += " state"
+        else:
+            fields += " wa_updates" + (" wa_invites" if c else "")
         form = editor(r, Profile, fields, o) if editing else None
         onboarding = ""
         brand_setup = b and page == "profile" and r.session.get("brand_setup") == p.pk
@@ -1363,7 +1370,8 @@ def dashboard(r, page="", pk=None):
                 if not manager:
                     r.session["clear_draft"] = r.path
                 if o:
-                    Deal.objects.create(creator=o, campaign=d)
+                    invite = Deal.objects.create(creator=o, campaign=d)
+                    whatsapp.invite(invite)
                     return back(r, "direct/?guide=brand", "دعوة جديدة • " + d.title, o)
                 return back(
                     r,
