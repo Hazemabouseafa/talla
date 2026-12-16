@@ -21,6 +21,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         failed = False
         retry = 0
+        next_cleanup = 0
         while True:
             try:
                 close_old_connections()
@@ -30,6 +31,19 @@ class Command(BaseCommand):
                 if locked:
                     try:
                         expire()
+                        if time.time() >= next_cleanup:
+                            from datetime import timedelta
+                            from django.utils import timezone
+                            from django.contrib.sessions.models import Session
+                            from core.models import Reach
+
+                            Reach.objects.filter(
+                                day__lt=timezone.localdate() - timedelta(days=89)
+                            ).delete()
+                            Session.objects.filter(
+                                expire_date__lt=timezone.now()
+                            ).delete()
+                            next_cleanup = time.time() + 86400
                         copies = archives()
                         if time.time() > retry and (
                             not copies

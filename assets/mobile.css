@@ -1,0 +1,15 @@
+.phoneDock{display:none!important}
+.appTools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0}
+.appTools:empty,.appTools [hidden]{display:none!important}
+.appTools button,.fileMeter button{padding:10px 16px;border-radius:15px;color:#622ac9;background:#eee7ff;font-weight:bold}
+.fileMeter{margin:12px 0;color:#512599;display:grid;gap:8px;justify-items:start}
+.fileMeter progress{width:100%;accent-color:#743ae2}
+@media(max-width:800px){
+body:has(.phoneDock) .inner{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
+body .phoneDock{display:flex!important;position:fixed;z-index:24;bottom:0;left:0;right:0;padding:7px 4px calc(7px + env(safe-area-inset-bottom));background:#fffffffa;border-top:1px solid #ece5fa;box-shadow:0 -5px 20px #3c0d740a;justify-content:space-around;gap:0}
+.phoneDock a{flex:1;text-align:center;font-size:11px;border-radius:13px;color:#675d76;display:grid;justify-items:center;padding:5px 0;gap:3px}
+.phoneDock span,.phoneDock svg{width:21px;height:21px}
+.phoneDock a[aria-current]{background:#f3ecff;color:#6927e2;font-weight:bold}
+body.driver-active .phoneDock,body:has(dialog[open]) .phoneDock{display:none!important}
+body #liveNotices{bottom:calc(84px + env(safe-area-inset-bottom))}
+}

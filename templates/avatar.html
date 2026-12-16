@@ -4,5 +4,5 @@
 <img class=creatorImage style="object-fit:contain" alt="صورة صانعة المحتوى" {% if size != 'portrait' %}loading=lazy{% endif %} decoding=async src="/files/profile/{{ o.pk }}/">
 {% if size == 'portrait' or size == 'poster' %}<button class=enlargeCreator type=button aria-label="تكبير صورة صانعة المحتوى" aria-haspopup=dialog><svg viewBox="0 0 24 24" width=17 height=17 fill=none stroke=currentColor stroke-width=2 aria-hidden=true><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg></button>{% endif %}
 </span>
-{% elif o.photo %}<img alt="" class="{{ size|default:'photo' }}" style="object-fit:cover" src="/files/profile/{{ o.pk }}/">
+{% elif o.photo %}<img loading=lazy decoding=async alt="" class="{{ size|default:'photo' }}" style="object-fit:cover" src="/files/profile/{{ o.pk }}/">
 {% else %}<span class="mon {{ size }}{% if o.role == 'creator' %} creatorFallback{% endif %}">{{ o.name|first }}</span>{% endif %}

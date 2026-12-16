@@ -58,6 +58,7 @@
 <form method=post class="panel form">{% csrf_token %}<label>اسم البراند<input required name=name></label><label>البريد المرتبط بحساب Google<input required name=email type=email></label><button class=solid>حجز الحساب</button></form>
 {% elif page == 'offers' %}<section class=panel><div class=bar><h3>عروض بانتظار الرد أو فتح التواصل</h3>{% if manager %}<a href="/panel/moderation/">إعدادات التفاوض</a>{% endif %}</div>
 {% for x in rows %}{% with current=x.offers.last %}<a class=item href="/panel/deal/{{ x.pk }}/"><div class=grow><strong>{% public_field x.campaign "title" %} · #{{ x.pk }}</strong><small>{% if not c %}{% public_field x.creator "name" b %} · {% endif %}{% if not b %}{% public_field x.campaign.brand "name" %} · {% endif %}{{ current.total }} جنيه · {{ current.delivery|date:"Y-m-d" }}</small></div><span class=tag>{% if x.status == 7 %}بانتظار فتح التواصل{% elif current.by_creator %}بانتظار البراند{% else %}بانتظار صانعة المحتوى{% endif %}</span></a>{% endwith %}{% empty %}<p>مفيش عروض معلقة. تقدر تراجع الطلبات من الدعوات والتقديمات.</p>{% endfor %}</section>
+{% elif page == 'insights' %}{% include 'analytics.html' %}
 {% elif page == 'landing' %}{% include 'landing_editor.html' %}
 {% elif page == 'whatsapp' %}{% include 'whatsapp.html' %}
 {% elif page == 'moderation' %}{% include 'moderation.html' %}

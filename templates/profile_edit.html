@@ -23,7 +23,7 @@
 {% else %}<p id=sampleLimit>وصلتي للحد الأقصى. تقدري تستبدلي أي فيديو، أو تحذفي واحد علشان تضيفي فيديو جديد.</p>{% endif %}
 <div class=filmGrid>{% for clip in clips %}
 <article class=sample>
-<video controls preload=metadata playsinline src="/files/clip/{{ clip.pk }}/"></video>
+<video controls preload=none playsinline src="/files/clip/{{ clip.pk }}/"></video>
 <small>{{ clip.play_count }} مشاهدة{% if not clip.visible %} · مخفي{% endif %}</small><details><summary>استبدال الفيديو ده</summary>
 <form method=post enctype="multipart/form-data">{% csrf_token %}
 <input type=hidden name=replace_clip value="{{ clip.pk }}">

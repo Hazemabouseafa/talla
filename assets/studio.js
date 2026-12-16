@@ -5,7 +5,7 @@
   let after=Number(notices.dataset.latest)||0;
   let polling=false;
   async function update(){
-    if(document.hidden||polling)return;
+    if(polling||(document.hidden&&localStorage.getItem('talla:alerts:'+owner)!=='yes'))return;
     polling=true;
     try{
       const response=await fetch('/panel/live/notices/?after='+after,{cache:'no-store'});
@@ -13,6 +13,7 @@
       const {notices:items}=await response.json();
       if(!items.length)return;
       after=items[0].id;
+      window.dispatchEvent(new CustomEvent('talla-notice',{detail:items[0]}));
       document.querySelector('.bell')?.classList.add('unread');
       notices.querySelector('a').textContent=items[0].title+' · عرض الإشعارات ←';
       notices.hidden=false;

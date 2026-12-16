@@ -15,7 +15,13 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, models, transaction
 from django.db.models import Q, Sum
 from django.forms import DateInput, modelform_factory
-from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+from django.http import (
+    FileResponse,
+    HttpResponse,
+    Http404,
+    HttpResponseForbidden,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -232,6 +238,11 @@ def policy(r, page):
 @never_cache
 def home(r):
     context = ctx(r)
+    context.update(
+        canonical="https://talla.cc/",
+        seo_title="طلّة | صانعات محتوى UGC في مصر",
+        description=context["site"].intro,
+    )
     return render(r, "home.html", {**context, **landing.context(context["site"])})
 
 
@@ -774,6 +785,7 @@ CREATOR = [
 ]
 ADMIN = [
     ("", "نظرة عامة", 0),
+    ("insights", "التحليلات", 4),
     ("people", "صانعات المحتوى", 6),
     ("brands", "البراندات", 13),
     ("campaigns", "الحملات", 2),
@@ -851,6 +863,9 @@ def dashboard(r, page="", pk=None):
             if not reserved and new.role == "creator":
                 r.session["creator_guide"] = "start"
                 return back(r, "profile/", "تم إنشاء الحساب")
+            from .insights import track
+
+            track(r, "signup", reserved or new)
             r.session["brand_setup"] = (reserved or new).pk
             return back(r, "profile/", "تم إنشاء الحساب")
         return render(r, "panel.html", dict(ctx(r), signup=form))
@@ -858,8 +873,16 @@ def dashboard(r, page="", pk=None):
         return render(r, "panel.html", dict(ctx(r), locked="الحساب موقوف حاليًا"))
     c = not manager and p.role == "creator"
     b = not manager and not c
-    if not page and not post and b and not r.session.get("brand_setup") and "discover_category" in r.session:
-        return redirect("/panel/people/?category="+str(r.session.pop("discover_category")))
+    if (
+        not page
+        and not post
+        and b
+        and not r.session.get("brand_setup")
+        and "discover_category" in r.session
+    ):
+        return redirect(
+            "/panel/people/?category=" + str(r.session.pop("discover_category"))
+        )
     nav = (
         ADMIN if manager else CREATOR if c else COMMON + [("favorites", "المفضلات", 5)]
     )
@@ -997,6 +1020,11 @@ def dashboard(r, page="", pk=None):
     def show(**kw):
         return render(r, "dashboard.html", {**context, **kw})
 
+    if page == "insights":
+        check(manager)
+        from .insights import report
+
+        return show(**report(r))
     if page == "contacts":
         check(b)
         return show(entries=p.ledger.select_related("creator").order_by("-pk"))
@@ -1033,7 +1061,9 @@ def dashboard(r, page="", pk=None):
         if post and editor_form.is_valid():
             editor_form.save(cfg)
             return back(r, "landing/", "اتحفظت إعدادات الصفحة الرئيسية")
-        return show(home_form=editor_form, featured=landing.featured(cfg),**showreel.editor(r))
+        return show(
+            home_form=editor_form, featured=landing.featured(cfg), **showreel.editor(r)
+        )
     if page == "whatsapp":
         check(manager)
         return whatsapp.panel(r, show)
@@ -1217,46 +1247,7 @@ def dashboard(r, page="", pk=None):
                 return back(r, r.path[7:], "تم تحديث البورتفوليو")
             if "upload" in r.POST or "replace_clip" in r.POST:
                 check(c and o == p)
-                replacement = None
-                if "replace_clip" in r.POST:
-                    clip_id = r.POST["replace_clip"]
-                    if not clip_id.isdecimal():
-                        raise Http404
-                    replacement = get_object_or_404(Clip, pk=clip_id, creator=p)
-                videos = r.FILES.getlist("video")
-                if len(videos) > (1 if replacement else Clip.MAX_PER_CREATOR):
-                    messages.error(r, "عدد الفيديوهات أكبر من المسموح.")
-                    return redirect(r.path + "#portfolio")
-                for video in videos or [None]:
-                    vf = editor(r, Clip, "video", files={"video": video})
-                    if not vf.is_valid():
-                        break
-                if vf.is_valid():
-                    if replacement:
-                        replacement.video = vf.cleaned_data["video"]
-                        replacement.processed_name = ""
-                        showreel.retire(replacement.preview_name)
-                        replacement.preview_name=""
-                        replacement.hero_order=replacement.gallery_order=0
-                        replacement.save(update_fields=["video","processed_name","preview_name","hero_order","gallery_order"])
-                        return back(r, "profile/#portfolio", "تم استبدال الفيديو")
-                    if not Clip.add_samples(p, videos):
-                        messages.info(
-                            r,
-                            "مفيش أماكن كفاية. اختاري عدد أقل أو استبدلي فيديو موجود.",
-                        )
-                        return redirect("/panel/profile/#portfolio")
-                    if onboarding:
-                        r.session["creator_guide"] = "finish"
-                    return back(
-                        r, "profile/#portfolio", f"تم رفع {len(videos)} من نماذج شغلك"
-                    )
-                if onboarding:
-                    r.session["creator_guide"] = "video"
-                messages.error(
-                    r, " ".join(vf.errors.get("video", [])) or "راجع ملف الفيديو."
-                )
-                return redirect(r.path + "#portfolio")
+                return save_portfolio(r, p, onboarding)
             if form.is_valid():
                 form.save()
                 if not manager:
@@ -1264,7 +1255,12 @@ def dashboard(r, page="", pk=None):
                 if brand_setup:
                     r.session.pop("brand_setup", None)
                     if "discover_category" in r.session:
-                        return back(r,"people/?category="+str(r.session.pop("discover_category")),"تم حفظ بيانات البراند")
+                        return back(
+                            r,
+                            "people/?category="
+                            + str(r.session.pop("discover_category")),
+                            "تم حفظ بيانات البراند",
+                        )
                     return back(r, "?guide=choose", "تم حفظ بيانات البراند")
                 if onboarding:
                     r.session["creator_guide"] = (
@@ -1592,3 +1588,77 @@ def dashboard(r, page="", pk=None):
             )
         )
     raise Http404
+
+
+@transaction.atomic
+def save_portfolio(r, p, onboarding):
+    ajax = r.headers.get("X-Talla-Upload") == "1"
+    key = None
+    token = r.headers.get("X-Upload-Key")
+    if ajax and token:
+        from hashlib import sha256
+
+        key = "upload:" + sha256(f"{p.pk}:{token}".encode()).hexdigest()[:32]
+        Profile.objects.select_for_update().get(pk=p.pk)
+        if Event.objects.filter(batch_key=key, actor=r.user).exists():
+            return HttpResponse("ok", headers={"X-Talla-Saved": "1"})
+
+    def uploaded(title):
+        if ajax:
+            Event.objects.create(actor=r.user, title=title, batch_key=key)
+            messages.success(r, title)
+            return HttpResponse("ok", headers={"X-Talla-Saved": "1"})
+        return back(r, "profile/#portfolio", title)
+
+    replacement = None
+    if "replace_clip" in r.POST:
+        clip_id = r.POST["replace_clip"]
+        if not clip_id.isdecimal():
+            raise Http404
+        replacement = get_object_or_404(Clip, pk=clip_id, creator=p)
+    videos = r.FILES.getlist("video")
+    if len(videos) > (1 if replacement else Clip.MAX_PER_CREATOR):
+        messages.error(r, "عدد الفيديوهات أكبر من المسموح.")
+        return redirect(r.path + "#portfolio")
+    for video in videos or [None]:
+        vf = editor(r, Clip, "video", files={"video": video})
+        if not vf.is_valid():
+            break
+    if vf.is_valid():
+        if replacement:
+            replacement.video = vf.cleaned_data["video"]
+            replacement.processed_name = ""
+            showreel.retire(replacement.preview_name)
+            replacement.preview_name = ""
+            replacement.hero_order = replacement.gallery_order = 0
+            replacement.save(
+                update_fields=[
+                    "video",
+                    "processed_name",
+                    "preview_name",
+                    "hero_order",
+                    "gallery_order",
+                ]
+            )
+            return uploaded("تم استبدال الفيديو")
+        if not Clip.add_samples(p, videos):
+            if ajax:
+                return HttpResponse("مفيش أماكن كفاية. اختاري عدد أقل.", status=400)
+            messages.info(
+                r,
+                "مفيش أماكن كفاية. اختاري عدد أقل أو استبدلي فيديو موجود.",
+            )
+            return redirect("/panel/profile/#portfolio")
+        if onboarding:
+            r.session["creator_guide"] = "finish"
+        return uploaded(f"تم رفع {len(videos)} من نماذج شغلك")
+    if ajax:
+        return HttpResponse(
+            " ".join(vf.errors.get("video", [])) or "راجعي الفيديو.",
+            status=400,
+            content_type="text/plain",
+        )
+    if onboarding:
+        r.session["creator_guide"] = "video"
+    messages.error(r, " ".join(vf.errors.get("video", [])) or "راجع ملف الفيديو.")
+    return redirect(r.path + "#portfolio")

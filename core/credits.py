@@ -69,6 +69,14 @@ def unlock(r, p, pk):
         if balance(brand) < cost:
             messages.info(r, "اشترِ رصيد تواصل وارجع للطلب بعد تأكيد الدفع.")
             return redirect("/panel/plans/")
+        if cost:
+            gift = brand.ledger.filter(key=f"welcome:{brand.pk}").first()
+            if gift and not brand.ledger.filter(pk__gt=gift.pk, delta__lt=0).exists():
+                from .models import Reach
+
+                Reach.objects.create(
+                    action="gift", visitor=f"brand-{brand.pk}", brand=brand, source=""
+                )
         Entry.objects.create(
             brand=brand,
             creator=x.creator,

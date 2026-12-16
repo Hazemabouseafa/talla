@@ -282,3 +282,54 @@ class BulkTests(TestCase):
             self.assertFalse(c.preview_name)
             self.client.logout()
             self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_admin_metrics(self):
+        from .models import Reach, Payment
+        from django.utils import timezone
+
+        Payment.objects.create(
+            profile=self.brand,
+            months=0,
+            credits=2,
+            egp=350,
+            status="approved",
+            reviewed=timezone.now(),
+            reference="analytics",
+        )
+        Payment.objects.create(
+            profile=self.brand,
+            months=0,
+            credits=1,
+            egp=175,
+            status="pending",
+            reference="pending",
+        )
+        self.client.get("/?utm_source=instagram&utm_medium=paid&utm_campaign=hello")
+        self.client.get("/ugc/egypt/")
+        self.assertEqual(
+            Reach.objects.filter(action="visit", source="instagram").count(), 1
+        )
+        result = self.client.get("/panel/insights/?days=7")
+        self.assertContains(result, "instagram")
+        self.assertEqual(result.context["rows"][0]["amount"], 350)
+        self.assertEqual(len(result.context["rows"]), 7)
+        self.client.force_login(self.brand.user)
+        self.assertIn(self.client.get("/panel/insights/").status_code, [403, 404])
+        self.assertContains(self.client.get("/panel/"), "phoneDock")
+
+    def test_public_guides(self):
+        import xml.etree.ElementTree as ET
+        from .models import Reach
+
+        self.client.logout()
+        for slug in ("egypt", "beauty", "restaurants", "fashion", "prices"):
+            url = "/ugc/" + slug + "/"
+            page = self.client.get(url, HTTP_DNT="1")
+            self.assertContains(page, "https://talla.cc" + url)
+            self.assertNotContains(page, "/panel/person/")
+            self.assertContains(page, "talla.webmanifest")
+        self.assertFalse(Reach.objects.exists())
+        self.assertEqual(len(ET.fromstring(self.client.get("/sitemap.xml").content)), 6)
+        self.assertContains(self.client.get("/robots.txt"), "sitemap.xml")
+        self.assertContains(self.client.get("/sw.js"), "notificationclick")
+        self.assertEqual(self.client.get("/ugc/invalid/").status_code, 404)

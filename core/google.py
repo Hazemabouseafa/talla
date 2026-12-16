@@ -149,8 +149,15 @@ def sign_in(request):
         return redirect("/")
     request.session["requested_role"] = request.POST.get("role", "")
     from .models import CATEGORIES
-    request.session.pop("discover_category",None)
-    category=request.POST.get("discover_category")
-    if request.POST.get("role")=="brand" and category in {str(k) for k,_ in CATEGORIES}:
-        request.session["discover_category"]=category
+
+    request.session.pop("discover_category", None)
+    category = request.POST.get("discover_category")
+    if request.POST.get("role") == "brand" and category in {
+        str(k) for k, _ in CATEGORIES
+    }:
+        request.session["discover_category"] = category
+    if request.POST.get("role") == "brand":
+        from .insights import track
+
+        track(request, "click")
     return oauth2_login(request)

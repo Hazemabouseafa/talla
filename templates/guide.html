@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block body %}
+<link rel=stylesheet href="/static/guides.css">
+<main class="guidePage wrap">
+<div class=guideLead><a href="/">طلّة</a> / دليل البراندات
+<h1>{{ heading }}</h1><p>{{ description }}</p>
+{% if user.is_authenticated %}<a class=solid href="{% if user.profile.role == 'brand' %}/panel/people/{% if category != None %}?category={{ category }}{% endif %}{% else %}/panel/{% endif %}">افتح حسابك ←</a>
+{% elif google_ready %}{% if category != None %}<input type=hidden name=discover_category form=signin value="{{ category }}">{% endif %}<button class=solid form=signin name=role value=brand>اكتشف المواهب كبراند ←</button>{% else %}<a href="/" class=solid>استكشف طلّة ←</a>{% endif %}</div>
+<div class=guideContent><article>
+{% if pricing %}<h2>أسعار البداية على طلّة</h2>{% if prices %}<p>ده وسيط أسعار البداية المسجلة للحسابات النشطة لكل تخصص فيه ٥ أسعار على الأقل. السعر النهائي حسب الاتفاق.</p>{% for label,amount in prices %}<div class=guidePrice>{{ label }} <b>{{ amount }} جنيه</b></div>{% endfor %}{% else %}<p>الأسعار بتختلف حسب تفاصيل الطلب. اطلب عرض لنفس المواصفات من أكتر من صانعة عشان تقارن التكلفة.</p>{% endif %}{% endif %}
+{% for h,p in guide_sections %}<h2>{{ h }}</h2><p>{{ p }}</p>{% endfor %}</article>
+<aside><h2>كمّل دليل البراند</h2>{% for slug,title in links %}<a href="/ugc/{{ slug }}/">{{ title }} ←</a>{% endfor %}</aside></div></main>{% endblock %}

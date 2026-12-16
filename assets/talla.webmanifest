@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "طلّة | Talla",
+  "short_name": "طلّة",
+  "lang": "ar",
+  "dir": "rtl",
+  "display": "standalone",
+  "start_url": "/panel/",
+  "scope": "/",
+  "background_color": "#faf8ff",
+  "theme_color": "#7135eb",
+  "icons": [
+    {
+      "src": "/static/icon192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icon512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

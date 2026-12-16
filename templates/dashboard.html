@@ -1,7 +1,7 @@
-{% load public_fields %}<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="/static/talla.svg"><title>{{ title }} | طلّة</title><link rel=stylesheet href="/static/site.css"><link rel=stylesheet href="/static/panel.css"><script src="/static/ui.js" defer></script>
+{% load public_fields %}<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="/static/talla.svg">{% include 'pwa.html' %}<meta name=robots content="noindex,nofollow"><title>{{ title }} | طلّة</title><link rel=stylesheet href="/static/site.css"><link rel=stylesheet href="/static/panel.css"><script src="/static/ui.js" defer></script>
 {% if not manager and not page or page == 'profile' or brand_follow or brand_walk or creator_walk or creator_choice or collaboration_guide %}<link rel=stylesheet href="/static/vendor/driver.css"><script defer src="/static/vendor/driver.js.iife.js"></script>{% endif %}
 <link rel=stylesheet href="/static/vendor/buttons.css"><link rel=stylesheet href="/static/workspace.css"><script defer src="/static/country.js"></script><script defer src="/static/workspace.js"></script>
-<link rel="stylesheet" href="/static/studio.css?v=creator3"><script defer src="/static/studio.js?v=creator3"></script>
+<link rel="stylesheet" href="/static/studio.css?v=creator3"><script defer src="/static/studio.js?v=app4"></script>
 <body data-owner="{{ profile.pk }}" data-cleared="{{ clear_draft }}" data-page="{{ page }}">
 {% if not manager %}<div id=liveNotices data-latest="{{ last_notice }}" role=status hidden><a href="/panel/alerts/"></a><button type=button aria-label="إغلاق">×</button></div>{% endif %}<div id=app><div class="shell {% if manager %}adm{% endif %}"><aside><div class=bar><button class=logo onclick="location.href='/'">طلّة</button><button class=mobile onclick="toggleNav()">✕</button></div>
 {% for key,label,num in nav %}{% if forloop.first %}<small>{% if manager %}إدارة المنصة{% else %}مساحة العمل{% endif %}</small>{% elif key == 'profile' or manager and key == 'plans' %}<small>{% if manager %}التشغيل والإعدادات{% else %}الحساب{% endif %}</small>{% endif %}
@@ -10,6 +10,7 @@
 <div><div class="bar top"><button class=mobile onclick="toggleNav()"><span data-icon=12></span> طلّة</button><strong>{{ title }}</strong><div class=flex><button aria-label="الإشعارات" class="bell {% if unread %}unread{% endif %}" data-icon=8 data-go="{% if manager %}reports{% else %}alerts{% endif %}/"></button>
 {% include 'account.html' %}</div></div>
 <div class=inner>{% if manager %}<div hidden class="update" role=status data-last="{{ last_request }}" data-count="{{ pending_count }}" id=paymentUpdate><span></span><a href="/panel/plans/?filter=pending">مراجعة الطلبات ←</a></div>{% endif %}{% for message in messages %}<div role=status class="panel space">{{ message }}</div>{% endfor %}
+{% if not page or page == 'alerts' %}<div class=appTools><button hidden type=button id=installApp>ثبّت طلّة على جهازك</button>{% if page == 'alerts' and not manager %}<button hidden type=button id=notifyApp></button><small id=notifyNote></small>{% endif %}</div>{% endif %}
 {% if latest_accepted %}
 <section class="acceptedShortcut" data-latest="{{ latest_accepted.pk }}" data-owner="{{ profile.pk }}">
 <div><small>آخر تعاون مقبول</small><h3>{% public_field latest_accepted.campaign "title" %}</h3><span>مع {% if c %}{% public_field latest_accepted.campaign.brand "name" %}{% else %}{% public_field latest_accepted.creator "name" %}{% endif %}</span></div>
@@ -26,4 +27,4 @@
 {% if page == 'campaigns' and b %}<button class=solid data-go="new/">+ حملة جديدة</button>{% elif page == 'brands' %}<button class=solid data-go="addbrand/">+ براند جديد</button>{% else %}<button class=text onclick="history.back()">رجوع</button>{% endif %}</div>
 {% if b %}<div class=creditStrip><a href="/panel/contacts/">رصيد التواصل · <b>{{ balance }}</b></a><a href="/panel/plans/">شراء رصيد ←</a></div>{% endif %}{% include 'pages.html' %}{% elif creator_choice %}{% include 'creator_choice.html' %}{% elif brand_choice %}{% include 'brand_choice.html' %}{% else %}{% if not manager %}{% if b %}<a class=creditStrip href="/panel/plans/">رصيد التواصل · {{ balance }} <b>شراء رصيد ←</b></a>{% endif %}{% include 'start.html' %}{% endif %}{% include 'overview.html' %}{% endif %}
 {% if not manager %}<button class=text data-go="reports/">إبلاغ الإدارة</button>{% endif %}
-</div></div></div></div></body></html>
+</div></div></div></div>{% include "dock.html" %}</body></html>

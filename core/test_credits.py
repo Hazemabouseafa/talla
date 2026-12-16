@@ -54,6 +54,9 @@ class Credits(TestCase):
         self.assertEqual(balance(self.b), 1)
         for i in range(2):
             self.client.post(self.url, {"unlock": 1, "cost": 1})
+        from .models import Reach
+
+        self.assertEqual(Reach.objects.filter(action="gift", brand=self.b).count(), 1)
         self.assertEqual(balance(self.b), 0)
         self.assertContains(self.client.get(self.url), "wa.me/" + self.c.phone)
         self.assertContains(self.client.get("/panel/contacts/"), self.c.name)

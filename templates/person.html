@@ -12,7 +12,7 @@
 {% if insights %}{% include "insights.html" %}{% endif %}
 <h3 class=workTitle>نماذج الشغل <small>{{ clips|length }} فيديو</small></h3>
 {% if b %}<form hidden id=playAuth>{% csrf_token %}</form>{% endif %}
-<div class=filmGrid>{% for clip in clips %}<div><video controls preload=metadata playsinline {% if b %}data-play="{{ clip.pk }}"{% endif %} src="/files/clip/{{ clip.pk }}/#t=0.1"></video>
+<div class=filmGrid>{% for clip in clips %}<div><video controls preload=none playsinline {% if b %}data-play="{{ clip.pk }}"{% endif %} src="/files/clip/{{ clip.pk }}/#t=0.1"></video>
 {% if manager %}<small>{{ clip.play_count }} مشاهدة</small><form method=post>{% csrf_token %}<button class=text name=clip value="{{ clip.pk }}">{% if clip.visible %}إخفاء{% else %}إظهار{% endif %}</button></form>{% endif %}</div>
 {% empty %}<p>لسه مفيش فيديوهات.</p>{% endfor %}</div>{% endif %}
 {% if manager %}<form method=post class=verify>{% csrf_token %}<button class="btn secondary" name=verify value="{% if person.verified %}no{% else %}yes{% endif %}">{% if person.verified %}إلغاء التوثيق{% else %}توثيق الحساب{% endif %}</button></form>{% endif %}

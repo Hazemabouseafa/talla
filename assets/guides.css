@@ -1,0 +1,10 @@
+.guidePage{padding:20px 0 50px;overflow-wrap:anywhere}
+.guideLead{background:radial-gradient(ellipse at 0 0,#ffdfcd,transparent 60%),#f3ecff;border-radius:30px;padding:clamp(24px,5vw,75px)}
+.guidePage h1{font-size:clamp(30px,4vw,55px);margin:12px 0;line-height:1.4;max-width:24ch}
+.guidePage p{font-size:17px;line-height:2;color:#504365;max-width:64ch}
+.guideContent{display:grid;grid-template-columns:2fr 1fr;gap:6%;align-items:start;margin:38px 0}
+.guidePage h2{font-size:24px;line-height:1.5;margin:24px 0 10px}
+.guidePage aside{padding:0 22px 24px;border:1px solid #e4dbf7;border-radius:22px}
+.guidePage aside a,.guidePrice{display:block;padding:14px 0;color:#6325cc;border-bottom:1px solid #e7e2f7}
+.guidePrice{display:flex;justify-content:space-between}
+@media(max-width:760px){.guideContent{display:block}.guidePage aside{margin-top:28px}.guideLead .solid{font-size:14px;white-space:normal;padding:12px}}

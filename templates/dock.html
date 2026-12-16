@@ -1,0 +1,8 @@
+<nav class=phoneDock aria-label="تنقل سريع">
+<a href="/panel/" data-item=""><span data-icon=0></span>الرئيسية</a>
+{% if manager %}<a href="/panel/insights/" data-item=insights><span data-icon=4></span>التحليلات</a><a href="/panel/people/" data-item=people><span data-icon=6></span>المواهب</a><a href="/panel/plans/" data-item=plans><span data-icon=7></span>المدفوعات</a>
+{% else %}{% if b %}<a href="/panel/people/" data-item=people><span data-icon=1></span>المواهب</a>{% endif %}
+<a href="/panel/campaigns/" data-item=campaigns><span data-icon=2></span>الحملات</a>
+<a href="/panel/direct/" data-item=direct><span data-icon=3></span>الدعوات</a>
+{% if c %}<a href="/panel/won/" data-item=won><span data-icon=5></span>التعاونات</a>{% endif %}
+<a href="/panel/profile/" data-item=profile><span data-icon=6></span>حسابي</a>{% endif %}</nav>

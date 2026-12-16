@@ -336,7 +336,7 @@ def initial_terms(sender, instance, created, raw=False, **kwargs):
 class Clip(PortfolioMedia):
     hero_order = models.PositiveSmallIntegerField(default=0)
     gallery_order = models.PositiveSmallIntegerField(default=0)
-    preview_name = models.CharField(max_length=160,blank=True)
+    preview_name = models.CharField(max_length=160, blank=True)
     MAX_PER_CREATOR = 3
     MAX_BYTES = 200 * 1024 * 1024
 
@@ -372,6 +372,7 @@ class Clip(PortfolioMedia):
 def remove_deleted_media(sender, instance, using, **kwargs):
     if sender is Clip:
         from .showreel import retire
+
         retire(instance.preview_name)
     media = getattr(instance, sender.media_field)
     if media:
@@ -543,3 +544,20 @@ class ChatIncident(models.Model):
     reason = models.CharField(max_length=180)
     action = models.CharField(max_length=80)
     created = models.DateTimeField(auto_now_add=True)
+
+
+class Reach(models.Model):
+    day = models.DateField(default=timezone.localdate, db_index=True)
+    visitor = models.CharField(max_length=40)
+    action = models.CharField(max_length=16)
+    source = models.CharField(max_length=80)
+    medium = models.CharField(max_length=80, blank=True)
+    campaign = models.CharField(max_length=80, blank=True)
+    brand = models.ForeignKey(Profile, null=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["day", "action", "visitor"], name="daily_reach"
+            )
+        ]

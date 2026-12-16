@@ -253,3 +253,21 @@ class UploadTests(TransactionTestCase):
             request = RequestFactory().post("/", {"video": video()})
             request.FILES["video"].size = size
             self.assertEqual(editor(request, Clip, "video").is_valid(), valid)
+
+    def test_mobile_upload_retry(self):
+        self.client.force_login(self.creator.user)
+
+        def upload(f):
+            return self.client.post(
+                "/panel/profile/",
+                {"upload": "1", "video": f},
+                HTTP_X_TALLA_UPLOAD="1",
+                HTTP_X_UPLOAD_KEY="attempt",
+            )
+
+        self.assertEqual(
+            upload(SimpleUploadedFile("bad.mp4", b"invalid")).status_code, 400
+        )
+        for _ in range(2):
+            self.assertEqual(upload(video())["X-Talla-Saved"], "1")
+        self.assertEqual(Clip.objects.filter(creator=self.creator).count(), 1)

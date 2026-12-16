@@ -7,9 +7,21 @@ from .landing import photo
 from .showreel import sample
 from .views import dashboard, home, policy, media, payment_updates, proof, review
 
+from django.views.generic import TemplateView
+from .guides import guide, sitemap, robots
+
 urlpatterns = [
+    path("ugc/<slug:slug>/", guide),
+    path("robots.txt", robots),
+    path("sitemap.xml", sitemap),
+    path(
+        "sw.js",
+        TemplateView.as_view(
+            template_name="sw.js", content_type="application/javascript"
+        ),
+    ),
     path("", home),
-    path("samples/<int:pk>/<slug:version>.<str:kind>",sample),
+    path("samples/<int:pk>/<slug:version>.<str:kind>", sample),
     path("featured/<int:pk>/", photo),
     path("privacy/", policy, {"page": "privacy"}),
     path("terms/", policy, {"page": "terms"}),
