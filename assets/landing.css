@@ -74,6 +74,7 @@ body>section .row{display:flex;align-items:center;justify-content:space-between;
 .faqSection details[open] summary:after{content:'−'}
 .faqSection p{max-width:70ch;color:#625a70}
 body>section.endBanner{margin-top:55px;text-align:center;background:radial-gradient(circle at left bottom,#874cff,transparent 60%),#502193;border-radius:30px;padding:44px 18px;color:white}
+body>section.endBanner>p{color:#fff;font-weight:600}
 .endBanner :is(.outline,.solid){background:white;color:#6023cd}
 #goUp,#mobileSignup{position:fixed;z-index:32;bottom:calc(14px + env(safe-area-inset-bottom));box-shadow:0 5px 22px #34155126}
 #goUp{left:14px}
